@@ -1,0 +1,150 @@
+# Sanitat-SIM Template
+
+> Plantilla de **simulador web local** per a formació sanitària: React 19 + Vite 8 + Tailwind CSS 4 + Dexie + Zustand + Zod, offline-first, RGPD per disseny i avaluació per evidències reals.
+
+**Repositori:** <https://github.com/jmonta23-okf/sanitat-sim-template> · **Issues:** <https://github.com/jmonta23-okf/sanitat-sim-template/issues>
+
+Aquesta plantilla no és un simulador acabat: és la **capa comuna ja provada** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, PWA amb Service Worker autogenerat) més una **pàgina d'exemple** per comprovar el flux sencer. Tot el que és específic d'un cicle o d'un mòdul viu al fitxer `src/config/simulatorConfig.ts`.
+
+---
+
+## Crear un simulador nou en 5 passos
+
+### 1. «Use this template»
+
+Al repositori de GitHub, prem **Use this template → Create a new repository**. Clona'l al teu ordinador:
+
+```bash
+git clone git@github.com:<el-teu-usuari>/<nou-repo>.git
+cd <nou-repo>
+npm ci
+```
+
+### 2. Edita `src/config/simulatorConfig.ts`
+
+És l'**únic fitxer obligatori** de canviar. Conté:
+
+| Camp | Què hi va |
+|:-----|:----------|
+| `id`, `name`, `shortName`, `version` | Identitat del simulador (p. ex. `TCAI-SIM`) |
+| `cycle`, `cycleCode` | Cicle formatiu i codi breu |
+| `legalFramework`, `normativeReference` | Marc legal i norma de referència |
+| `dataReferenceDate` | Data de revisió de dades (`YYYY-MM-DD`) |
+| `repoUrl`, `demoUrl` | URL del repositori i de la demo publicada |
+| `okfNodeId` | Node OKF del simulador (p. ex. `<CICLE>-SIM-01`) |
+| `modules[]` | Àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags` |
+| `glossaryTerms[]` | Termes del glossari (mínim 3) amb definició i equivalents opcionals |
+| `sampleReferences[]` | 1–2 fonts oficials de referència (`OfficialReference`) |
+| `defaultTeacherPinFallback` | PIN docent per defecte (`'1234'`; es pot sobreescriure amb `VITE_TEACHER_PIN`) |
+
+També actualitza `public/manifest.json`, `index.html` (títol i descripció) i el camp `name` de `wrangler.jsonc`.
+
+### 3. Afegeix el mòdul, les dades i els tests
+
+1. Crea `src/modules/<el-teu-modul>/<ElTeuModul>.tsx` seguint `src/modules/demo/DemoActivity.tsx`.
+2. Registra'l a `simulatorConfig.modules` i a la navegació de `src/App.tsx`.
+3. Cada acció real de l'alumne s'ha de registrar a `db.actionLogs` (amb `durationMs` si vols temps mitjà).
+4. Afegeix els tests purs a `src/lib/__tests__/` (Vitest). La lògica d'evidències i insígnies ha de continuar sent pura.
+
+> **Regla d'or:** les mètriques i les insígnies han de sortir d'evidències reals (`actionLogs`), no de clics ornamentals.
+
+### 4. Crea el node OKF
+
+Copia la plantilla de `docs/OKF_NODE_TEMPLATE.md`, posa-hi el teu `okfNodeId` i el tipus `Simulador`, i enllaça'l al graf del centre. La secció 2 d'aquell document tens la **matriu de 5 criteris** per decidir si un simulador candidat val la pena.
+
+### 5. Desplega a Cloudflare
+
+```bash
+npm run build          # tsc -b && vite build (genera dist/ i dist/sw.js)
+npx wrangler deploy    # Cloudflare Workers amb assets estàtics (wrangler.jsonc)
+```
+
+`wrangler.jsonc` ja porta `not_found_handling: "single-page-application"` i `public/_headers` serveix `/sw.js` i `/index.html` amb `Cache-Control: no-cache`. Canvia `"name"` pel nom del teu projecte (ha de ser únic al compte).
+
+---
+
+## Execució ràpida
+
+**Requisits:** Node.js `>= 20.19` (recomanat `>= 22.12 LTS`) i npm.
+
+```bash
+npm ci                 # instal·la dependències exactes del lockfile
+npm run dev            # desenvolupament (http://localhost:5173)
+npm run build          # build de producció (genera dist/ i dist/sw.js)
+npm run preview        # serveix dist/
+```
+
+### Scripts
+
+| Script | Què fa |
+|:-------|:-------|
+| `npm run dev` | Vite en desenvolupament (sense Service Worker) |
+| `npm run build` | `tsc -b` + Vite + plugin `sanitatSimServiceWorker()` (genera `dist/sw.js` amb hash de versió) |
+| `npm run preview` | Serveix `dist/` |
+| `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
+| `npm run lint:fix` | ESLint amb `--fix` |
+| `npm test` | Vitest (`panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`) |
+| `npm run test:watch` | Vitest en mode watch |
+
+### Variables d'entorn
+
+No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana la política del projecte). Crea un `.env` local si cal; `.env*` és al `.gitignore`.
+
+| Variable | Per defecte | Ús |
+|:---------|:------------|:---|
+| `VITE_TEACHER_PIN` | `1234` (`simulatorConfig.defaultTeacherPinFallback`) | PIN del panell docent. **És un bloqueig pedagògic d'UX (client-side), no seguretat criptogràfica.** Tot el que comença per `VITE_` acaba al bundle del navegador. |
+| `VITE_DEV_MODE` | `false` | Reservada per a desenvolupament; no afecta el comportament per defecte. |
+
+---
+
+## Què inclou la plantilla
+
+| Àrea | Fitxers |
+|:-----|:--------|
+| Configuració | `src/config/simulatorConfig.ts` (fitxer únic d'adaptació) |
+| Sessió i rols | `src/store/useAuthStore.ts` (alumne a `localStorage`; **sessió docent a `sessionStorage`**), `src/components/auth/RoleSelectorModal.tsx`, `RequireRole.tsx`, `src/lib/studentCode.ts` |
+| RGPD | `src/lib/panicRgpd.ts`, `src/components/rgpd/PanicRgpdButton.tsx` (2 passos, escriure `ESBORRAR`), `DataSensitivityWarning.tsx` |
+| Exportació | `src/lib/exportSchema.ts` (zod v1, `anonymized: true` per defecte, `dedupeLogs`, `buildAggregatedCsv` amb BOM UTF-8 + `;` + `,`), `src/lib/reflection.ts` |
+| Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent) |
+| Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
+| Panell docent | `src/modules/teacher/TeacherDashboard.tsx` (importació múltiple `.json`/`.csv`, zod, dedupe, KPIs, Recharts, `<details>` de reflexions, mapa àlies↔NIA, CSV agregat) |
+| Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export anonimitzat) |
+| Shared | `DocumentationModal.tsx` (4 pestanyes configurables + glossari cercable NFD), `ReferenceList.tsx`, `PwaNotice.tsx`, `src/hooks/useDialogA11y.ts` |
+| PWA | `sanitatSimServiceWorker()` a `vite.config.ts`, `public/manifest.json` (`lang: "ca"`, icones 192/512 `any` + `maskable`), `public/_headers` |
+| Exemple | `src/modules/demo/DemoActivity.tsx` (acció → Dexie → `StudentDebrief` → export → `TeacherDashboard`) |
+
+### Flux de prova manual
+
+1. `npm run dev` i entra com a alumne amb el codi `A01`.
+2. A **Activitat d'exemple**, prem «Respon correctament», «Respon amb error» i «Marca el mòdul com a completat».
+3. Ves a **Resum i exportació**, escriu una reflexió i prem **Exporta el JSON anonimitzat**.
+4. Canvia de perfil → **Docent** → PIN `1234` → importa el JSON descarregat.
+5. Comprova els KPIs, la gràfica per mòdul, les reflexions i exporta el CSV agregat.
+
+---
+
+## Privadesa i RGPD
+
+- Totes les dades viuen al navegador (**IndexedDB**); res no s'envia a cap servidor.
+- **Pànic RGPD en 2 passos**: esborra IndexedDB, `localStorage`, `sessionStorage` i les cachés del Service Worker, amb confirmació escrivint `ESBORRAR`.
+- L'exportació és **anonimitzada per defecte** (només `studentId`/àlies) i admet una reflexió de fins a 1.000 caràcters.
+- Els JSON/CSV de l'alumnat **no s'han de pujar a eines d'IA externes**.
+- Cap petició externa: sense Google Fonts (tipografies del sistema), sense analítica, sense CDN.
+
+---
+
+## Qualitat
+
+`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` · `npm run build` · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build`, amb `contents: read`).
+
+El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no arrossegui restes d'altres simuladors anteriors, dominis escolars, IPs internes de xarxa local ni peticions a Google Fonts.
+
+---
+
+## Llicències
+
+- Codi: **GNU GPL v3.0** (`LICENSE`).
+- Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
+- Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
+
+**Autor:** Josep Montañà Piqué
