@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { trustStatus } from '../okfGovernance';
+import { simulatorConfig } from '../../config/simulatorConfig';
+import { SAMPLE_AI_AUDIT_CASES } from '../aiAuditEngine';
 import { parseCustomCasesJson } from '../customCasesSchema';
+
+const REF_ID = simulatorConfig.sampleReferences[0].id;
+const BUILTIN_ID = SAMPLE_AI_AUDIT_CASES[0].id;
 
 const TODAY = '2026-12-28';
 
@@ -18,7 +23,7 @@ const aiCase = {
     { text: 'Afirmació certa tres.', isFalse: false, explanation: 'És certa perquè clar.' },
   ],
   explanation: 'Cal detectar l’afirmació falsa i classificar-la com a seguretat.',
-  referenceIds: ['rgpd'],
+  referenceIds: [REF_ID],
 };
 
 const wrap = (cases: unknown[]): string => JSON.stringify({ okf_version: '0.3', cases });
@@ -35,7 +40,7 @@ describe('parseCustomCasesJson · cas vàlid', () => {
     expect(c.category).toBe('seguretat');
     expect(c.statements).toHaveLength(4);
     expect(c.statements[1].critical).toBe(true);
-    expect(c.references.map((r) => r.id)).toEqual(['rgpd']);
+    expect(c.references.map((r) => r.id)).toEqual([REF_ID]);
     expect(c.provenance.verified).toBeUndefined();
     expect(c.provenance.staleAfter).toBe('2027-06-30');
     expect(trustStatus(c.provenance, TODAY)).toBe('unverified');
@@ -51,7 +56,7 @@ describe('parseCustomCasesJson · cas vàlid', () => {
     expect(_u).toBe('Unitat 2');
     const res = parseCustomCasesJson(JSON.stringify(withoutUnit), TODAY);
     expect(res.ok).toBe(true);
-    if (res.ok) expect(res.bundle.aiAuditCases[0].unit).toBe('SIM-EXEMPLE');
+    if (res.ok) expect(res.bundle.aiAuditCases[0].unit).toBe(simulatorConfig.cycleCode);
   });
 });
 
@@ -102,7 +107,7 @@ describe('parseCustomCasesJson · JSON invàlid o incomplet', () => {
   });
 
   it('rebutja un id que ja existeix al simulador', () => {
-    const res = parseCustomCasesJson(wrap([{ ...aiCase, id: 'exemple-dades-alumnes' }]), TODAY);
+    const res = parseCustomCasesJson(wrap([{ ...aiCase, id: BUILTIN_ID }]), TODAY);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.join(' ')).toContain('ja existeix');
   });

@@ -11,7 +11,16 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle, Info, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCircle,
+  Info,
+  RotateCcw,
+  ShieldAlert,
+  Trash2,
+  Upload,
+  XCircle,
+} from 'lucide-react';
 import { simulatorConfig } from '../../config/simulatorConfig';
 import { db, type LogRow } from '../../lib/db';
 import { MODULE_COMPLETE_ACTION } from '../../lib/evidence';
@@ -27,6 +36,7 @@ import {
   SAMPLE_AI_AUDIT_CASES,
   evaluateAiAudit,
   evaluateAiAuditSession,
+  mergeAiAuditCases,
   type AiAuditCase,
   type AiAuditEvaluation,
   type AiErrorCategory,
@@ -36,6 +46,14 @@ import {
   readCustomCases,
   subscribeCustomCases,
 } from '../../lib/customCasesStore';
+import {
+  clearClassroomPack,
+  readClassroomPack,
+  subscribeClassroomPack,
+  writeClassroomPack,
+  type StoredClassroomPack,
+} from '../../lib/classroomPackStore';
+import { parseClassroomPackJson } from '../../lib/customCasesSchema';
 import { useAuthStore } from '../../store/useAuthStore';
 import { ReferenceList } from './ReferenceList';
 import { TrustBadge } from './TrustBadge';
@@ -54,6 +72,9 @@ export default function AuditAiStation() {
   const [customCases, setCustomCases] = useState<AiAuditCase[]>(
     () => readCustomCases().aiAuditCases
   );
+  const [pack, setPack] = useState<StoredClassroomPack | null>(() => readClassroomPack());
+  const [packErrors, setPackErrors] = useState<string[]>([]);
+  const [packMessage, setPackMessage] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState<CaseAttempt>({ selected: [], category: null, result: null });
   const [results, setResults] = useState<Record<string, { passed: boolean; redLine: boolean }>>({});
@@ -68,6 +89,13 @@ export default function AuditAiStation() {
   useEffect(() => {
     const unsubscribe = subscribeCustomCases(() => {
       setCustomCases(readCustomCases().aiAuditCases);
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    const unsubscribe = subscribeClassroomPack(() => {
+      setPack(readClassroomPack());
     });
     return unsubscribe;
   }, []);
@@ -94,13 +122,54 @@ export default function AuditAiStation() {
     };
   }, [studentId]);
 
+  const packCases = useMemo(() => pack?.cases ?? [], [pack]);
   const cases: readonly AiAuditCase[] = useMemo(
-    () => [...SAMPLE_AI_AUDIT_CASES, ...customCases],
-    [customCases]
+    () => mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, customCases, packCases),
+    [customCases, packCases]
   );
   const current = cases[Math.min(index, cases.length - 1)];
   const currentState = studentId ? persisted[current.id] : undefined;
   const isCustom = isCustomProvenance(current.provenance);
+  const fromPack = packCases.some((c) => c.id === current.id);
+
+  const handlePackFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = parseClassroomPackJson(text, TODAY_ISO);
+      if (!res.ok) {
+        setPackErrors(res.errors);
+        setPackMessage(null);
+        return;
+      }
+      const stored: StoredClassroomPack = {
+        packId: res.pack.packId,
+        title: res.pack.title,
+        cycleLabel: res.pack.cycleLabel,
+        createdAt: res.pack.createdAt,
+        cases: res.pack.cases,
+      };
+      writeClassroomPack(stored);
+      setPack(stored);
+      setPackErrors([]);
+      setPackMessage(
+        `Paquet «${res.pack.title}» carregat: ${res.pack.cases.length} casos (${res.pack.reviewedCount} validats pel docent, ${res.pack.pendingCount} pendents de revisió).${res.pack.warnings.length > 0 ? ` ${res.pack.warnings.join(' ')}` : ''}`
+      );
+    } catch {
+      setPackErrors(['No s’ha pogut llegir el fitxer.']);
+      setPackMessage(null);
+    }
+  };
+
+  const removePack = () => {
+    clearClassroomPack();
+    setPack(null);
+    setPackErrors([]);
+    setPackMessage('Paquet de l’aula tret d’aquest navegador.');
+  };
 
   // En canviar de cas es reinicia el cronòmetre.
   useEffect(() => {
@@ -216,6 +285,62 @@ export default function AuditAiStation() {
         </div>
       </header>
 
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Paquet de l’aula
+            </h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              Si el teu docent t’ha compartit un fitxer de casos (.json), carrega’l aquí: no cal cap
+              contrasenya. Els casos s’afegeixen a la llista d’activitats.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50">
+              <Upload size={12} aria-hidden="true" />
+              Carregar paquet de l’aula (.json)
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="sr-only"
+                onChange={(e) => void handlePackFile(e)}
+              />
+            </label>
+            {pack && (
+              <button
+                type="button"
+                onClick={removePack}
+                className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
+              >
+                <Trash2 size={12} aria-hidden="true" /> Neteja el paquet carregat
+              </button>
+            )}
+          </div>
+        </div>
+        {pack && (
+          <p className="mt-2 text-[11px] font-semibold text-slate-600" role="status">
+            Paquet actiu: {pack.title} · {pack.cases.length} casos
+            {pack.cycleLabel ? ` · ${pack.cycleLabel}` : ''}
+          </p>
+        )}
+        {packErrors.length > 0 && (
+          <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-[11px] text-red-700">
+            <p className="font-bold">Paquet no vàlid:</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {packErrors.map((err) => (
+                <li key={err}>{err}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {packMessage && (
+          <p className="mt-2 text-[11px] leading-relaxed text-slate-600" role="status">
+            {packMessage}
+          </p>
+        )}
+      </div>
+
       {activeRedLine && !res && (
         <div
           role="alert"
@@ -266,6 +391,11 @@ export default function AuditAiStation() {
             {isCustom && (
               <span className="rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
                 Cas personalitzat local
+              </span>
+            )}
+            {fromPack && pack && (
+              <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                Paquet: {pack.title}
               </span>
             )}
             <TrustBadge provenance={current.provenance} todayIso={TODAY_ISO} />

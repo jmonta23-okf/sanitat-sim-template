@@ -19,7 +19,8 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:watch": "vitest",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "verify:derivative": "node scripts/verify-derivative.mjs"
   },
   "dependencies": {
     "dexie": "^4.4.2",

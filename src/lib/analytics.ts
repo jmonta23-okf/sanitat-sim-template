@@ -20,6 +20,7 @@ export const SYSTEM_ACTIONS: readonly string[] = [
   'station_retry',
   'session_start',
   'session_end',
+  'red_line',
 ];
 
 /** Normalitza el tipus d'esdeveniment (amb fallback per a imports antics). */

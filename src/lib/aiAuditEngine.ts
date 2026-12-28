@@ -138,6 +138,20 @@ export function evaluateAiAuditSession(
   };
 }
 
+/**
+ * Combina llistes de casos per id (les últimes sobreescriuen les anteriors).
+ * S'usa per fusionar casos d'exemple, esborranys del docent i paquet d'aula.
+ */
+export function mergeAiAuditCases(
+  ...lists: readonly (readonly AiAuditCase[])[]
+): AiAuditCase[] {
+  const byId = new Map<string, AiAuditCase>();
+  for (const list of lists) {
+    for (const c of list) byId.set(c.id, c);
+  }
+  return [...byId.values()];
+}
+
 /** Etiqueta llegible d'una categoria d'error. */
 export function categoryLabel(category: AiErrorCategory): string {
   return CATEGORY_LABEL[category];

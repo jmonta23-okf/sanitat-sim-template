@@ -37,3 +37,6 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Verifica un simulador derivat (personalització)
+        run: npm run verify:derivative

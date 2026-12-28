@@ -15,7 +15,13 @@ import {
   type AiAuditCase,
   type AiErrorCategory,
 } from './aiAuditEngine';
-import { importPendingProvenance, type OkfProvenance } from './okfGovernance';
+import {
+  IMPORT_PENDING_BY,
+  STALE_AFTER_COURSE_2026_27,
+  importPendingProvenance,
+  isValidIsoTimestamp,
+  type OkfProvenance,
+} from './okfGovernance';
 
 const CATEGORY_IDS = AI_ERROR_CATEGORIES.map((c) => c.id) as [AiErrorCategory, ...AiErrorCategory[]];
 
@@ -80,10 +86,46 @@ function buildProvenance(references: readonly OfficialReference[], todayIso: str
   return importPendingProvenance(references, todayIso);
 }
 
+export interface HumanReview {
+  by: string;
+  at: string;
+}
+
+const HUMAN_BY_PATTERN = /^human:[A-Za-z0-9._-]{1,40}$/;
+
+/** Cert si una revisió té format vàlid: `human:<id>` i data ISO real. */
+export function isValidHumanReview(review: unknown): review is HumanReview {
+  if (review === null || typeof review !== 'object') return false;
+  const by = (review as Record<string, unknown>).by;
+  const at = (review as Record<string, unknown>).at;
+  return (
+    typeof by === 'string' &&
+    HUMAN_BY_PATTERN.test(by) &&
+    typeof at === 'string' &&
+    isValidIsoTimestamp(at)
+  );
+}
+
+function reviewedProvenance(
+  references: readonly OfficialReference[],
+  review: HumanReview
+): OkfProvenance {
+  // La data de procedència es normalitza a YYYY-MM-DD (l'esquema OKF accepta
+  // dates ISO); l'instant complet queda al camp `at` del paquet.
+  const at = review.at.slice(0, 10);
+  return {
+    generated: { by: IMPORT_PENDING_BY, at },
+    verified: { by: review.by, at, scope: 'revisió docent (paquet d’aula)' },
+    staleAfter: STALE_AFTER_COURSE_2026_27,
+    sources: [...references],
+  };
+}
+
 function buildCase(
   input: z.infer<typeof CustomAiAuditInputSchema>,
   references: readonly OfficialReference[],
-  todayIso: string
+  todayIso: string,
+  review: HumanReview | null = null
 ): AiAuditCase {
   return {
     id: input.id,
@@ -100,7 +142,9 @@ function buildCase(
     })),
     explanation: input.explanation,
     references: [...references],
-    provenance: buildProvenance(references, todayIso),
+    provenance: review
+      ? reviewedProvenance(references, review)
+      : buildProvenance(references, todayIso),
   };
 }
 
@@ -177,4 +221,247 @@ export function parseCustomCasesJson(
 
   if (errors.length > 0) return { ok: false, errors };
   return { ok: true, bundle: { aiAuditCases } };
+}
+
+
+// ─── Paquet d'aula (ClassroomPack v1) ─────────────────────────────────────────
+
+export const ClassroomPackV1Schema = z.object({
+  schemaVersion: z.literal(1),
+  packId: z.string().min(3).max(80).regex(/^[a-z0-9-]+$/),
+  title: z.string().min(3).max(140),
+  createdAt: z.string().min(1).max(40),
+  cycleLabel: z.string().min(2).max(120),
+  cases: z.array(z.unknown()).min(1).max(100),
+});
+
+export interface ClassroomPackCase {
+  kind: 'ai-audit';
+  id: string;
+  title: string;
+  unit: string;
+  scenario: string;
+  category: AiErrorCategory;
+  statements: {
+    text: string;
+    isFalse: boolean;
+    critical?: boolean;
+    explanation: string;
+  }[];
+  explanation: string;
+  referenceIds: string[];
+  review?: HumanReview;
+}
+
+export interface ClassroomPackV1 {
+  schemaVersion: 1;
+  packId: string;
+  title: string;
+  createdAt: string;
+  cycleLabel: string;
+  cases: ClassroomPackCase[];
+}
+
+export interface BuildClassroomPackOptions {
+  title: string;
+  cycleLabel?: string;
+  packId?: string;
+  createdAt?: string;
+}
+
+function slugify(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+}
+
+/**
+ * Construeix un paquet d'aula a partir dels casos del docent. Només els casos
+ * amb revisió humana (`verified.by: human:...`) porten el camp `review`; la
+ * resta viatgen sense revisió (l'alumne els veurà com a pendents).
+ */
+export function buildClassroomPack(
+  cases: readonly AiAuditCase[],
+  options: BuildClassroomPackOptions
+): ClassroomPackV1 {
+  const createdAt = options.createdAt ?? new Date().toISOString();
+  const packId =
+    options.packId ??
+    `pack-${slugify(options.title) || 'aula'}-${createdAt.slice(0, 10).replace(/[^0-9-]/g, '') || 'avui'}`;
+  return {
+    schemaVersion: 1,
+    packId,
+    title: options.title,
+    createdAt,
+    cycleLabel: options.cycleLabel ?? simulatorConfig.cycle,
+    cases: cases.map((c) => {
+      const review =
+        c.provenance.verified?.by.startsWith('human:') === true
+          ? { by: c.provenance.verified.by, at: c.provenance.verified.at }
+          : undefined;
+      return {
+        kind: 'ai-audit' as const,
+        id: c.id,
+        title: c.title,
+        unit: c.unit,
+        scenario: c.scenario,
+        category: c.category,
+        statements: c.statements.map((st) => ({
+          text: st.text,
+          isFalse: st.isFalse,
+          ...(st.critical ? { critical: true } : {}),
+          explanation: st.explanation,
+        })),
+        explanation: c.explanation,
+        referenceIds: c.references.map((r) => r.id),
+        ...(review ? { review } : {}),
+      };
+    }),
+  };
+}
+
+export interface ParsedClassroomPack {
+  packId: string;
+  title: string;
+  cycleLabel: string;
+  createdAt: string;
+  cases: AiAuditCase[];
+  reviewedCount: number;
+  pendingCount: number;
+  warnings: string[];
+}
+
+export type ClassroomPackParseResult =
+  | { ok: true; pack: ParsedClassroomPack }
+  | { ok: false; errors: string[] };
+
+type ReviewReading = { kind: 'none' } | { kind: 'valid'; review: HumanReview } | { kind: 'invalid' };
+
+/** Llegeix la revisió d'un cas del paquet (`review` o `provenance.verified`). */
+function readReview(raw: Record<string, unknown>): ReviewReading {
+  const candidates: unknown[] = [];
+  if (raw.review !== undefined) candidates.push(raw.review);
+  const prov = raw.provenance;
+  if (prov !== null && typeof prov === 'object') {
+    const verified = (prov as Record<string, unknown>).verified;
+    if (verified !== undefined) candidates.push(verified);
+  }
+
+  let invalid = false;
+  for (const candidate of candidates) {
+    if (candidate === null || typeof candidate !== 'object') {
+      invalid = true;
+      continue;
+    }
+    const by = (candidate as Record<string, unknown>).by;
+    if (typeof by === 'string' && by.startsWith('human:')) {
+      if (isValidHumanReview(candidate)) return { kind: 'valid', review: candidate };
+      invalid = true;
+    }
+    // Un `by` que no és human: (p. ex. process:) s'ignora: queda pendent.
+  }
+  return invalid ? { kind: 'invalid' } : { kind: 'none' };
+}
+
+/**
+ * Valida un paquet d'aula (JSON de fitxer o enganxat) amb zod.
+ * · Els casos amb `review` vàlid (`human:<id>` + data ISO) es conserven com a
+ *   revisió docent (`human-reviewed`).
+ * · Els que no porten revisió o la porten amb format invàlid queden `unverified`
+ *   (pendents) i s'afegeix un avís clar.
+ */
+export function parseClassroomPackJson(
+  text: string,
+  todayIso: string
+): ClassroomPackParseResult {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { ok: false, errors: ['El text no és un JSON vàlid.'] };
+  }
+
+  const schemaRes = ClassroomPackV1Schema.safeParse(data);
+  if (!schemaRes.success) {
+    return { ok: false, errors: schemaRes.error.issues.map(issueToText) };
+  }
+  const header = schemaRes.data;
+
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const cases: AiAuditCase[] = [];
+  const seen = new Set<string>();
+  let reviewedCount = 0;
+  let pendingCount = 0;
+
+  header.cases.forEach((raw, index) => {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      errors.push(`Cas ${index + 1}: no és un objecte vàlid.`);
+      return;
+    }
+    const record = raw as Record<string, unknown>;
+    if (record.kind !== 'ai-audit') {
+      errors.push(`Cas ${index + 1}: el camp "kind" ha de ser "ai-audit".`);
+      return;
+    }
+    const validation = CustomAiAuditInputSchema.safeParse(raw);
+    if (!validation.success) {
+      for (const issue of validation.error.issues) {
+        errors.push(`Cas ${index + 1}: ${issueToText(issue)}`);
+      }
+      return;
+    }
+    const item = validation.data;
+    if (BUILTIN_IDS.has(item.id)) {
+      errors.push(`id «${item.id}»: ja existeix un cas del simulador amb aquest identificador.`);
+      return;
+    }
+    if (seen.has(item.id)) {
+      errors.push(`id «${item.id}»: repetit dins el mateix paquet.`);
+      return;
+    }
+    seen.add(item.id);
+
+    const { references, missing } = resolveReferences(item.referenceIds);
+    if (missing.length > 0) {
+      errors.push(`id «${item.id}»: referència desconeguda (${missing.join(', ')}).`);
+      return;
+    }
+
+    const reviewReading = readReview(record);
+    if (reviewReading.kind === 'invalid') {
+      warnings.push(
+        `Cas «${item.id}»: la signatura de revisió no és vàlida; queda pendent de revisió docent.`
+      );
+    }
+    const review = reviewReading.kind === 'valid' ? reviewReading.review : null;
+    if (review) reviewedCount += 1;
+    else pendingCount += 1;
+
+    cases.push(buildCase(item, references, todayIso, review));
+  });
+
+  if (errors.length > 0) return { ok: false, errors };
+  if (pendingCount > 0) {
+    warnings.push(
+      `El paquet inclou ${pendingCount} cas(es) pendent(s) de revisió docent: es mostraran com a pendents fins que el docent els validi.`
+    );
+  }
+  return {
+    ok: true,
+    pack: {
+      packId: header.packId,
+      title: header.title,
+      cycleLabel: header.cycleLabel,
+      createdAt: header.createdAt,
+      cases,
+      reviewedCount,
+      pendingCount,
+      warnings,
+    },
+  };
 }

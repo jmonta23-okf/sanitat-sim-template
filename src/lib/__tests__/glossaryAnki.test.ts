@@ -13,11 +13,18 @@ describe('sanitizeAnkiCell', () => {
 
 describe('ankiFront', () => {
   it('inclou els equivalents en castellà i anglès si hi són', () => {
-    const rgpd = terms.find((t) => t.ca === 'RGPD');
-    expect(rgpd).toBeDefined();
-    if (!rgpd) return;
-    expect(ankiFront(rgpd)).toContain('RGPD');
-    expect(ankiFront(rgpd)).toContain('GDPR');
+    const front = ankiFront({
+      ca: 'Terme',
+      es: 'Término',
+      en: 'Term',
+      definition: 'Definició prou llarga del terme.',
+    });
+    expect(front).toContain('Terme');
+    expect(front).toContain('Término');
+    expect(front).toContain('Term');
+    expect(ankiFront({ ca: 'Sense equivalents', definition: 'Definició prou llarga.' })).toBe(
+      'Sense equivalents'
+    );
   });
 });
 
@@ -48,7 +55,6 @@ describe('buildAnkiTsv', () => {
 
   it('el nom del fitxer deriva de simulatorConfig.id', () => {
     expect(ANKI_FILENAME).toBe(`${simulatorConfig.id}-glossari-anki.tsv`);
-    expect(ANKI_FILENAME).toBe('sanitat-sim-template-glossari-anki.tsv');
   });
 
   it('exporta tots els termes del glossari', () => {

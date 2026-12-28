@@ -41,6 +41,13 @@ export function isIsoDate(value: string): boolean {
   return new Date(t).toISOString().slice(0, 10) === value;
 }
 
+/** Cert si el text és una data o un instant ISO vàlid (YYYY-MM-DD o YYYY-MM-DDTHH:MM…). */
+export function isValidIsoTimestamp(value: string): boolean {
+  if (isIsoDate(value)) return true;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return false;
+  return !Number.isNaN(Date.parse(value));
+}
+
 /**
  * Estat de confiança d'una procedència en una data donada.
  *
@@ -59,6 +66,20 @@ export function trustStatus(provenance: OkfProvenance, todayIso: string): TrustS
   if (!provenance.verified) return 'unverified';
   if (todayIso > provenance.staleAfter) return 'stale';
   return provenance.verified.by.startsWith('human:') ? 'human-reviewed' : 'machine-confirmed';
+}
+
+/** Cert si la procedència té una revisió humana vàlida (prefix `human:`). */
+export function isHumanReviewed(provenance: OkfProvenance): boolean {
+  return typeof provenance.verified?.by === 'string' && provenance.verified.by.startsWith('human:');
+}
+
+/** Cert si la procedència té una comprovació automàtica determinista. */
+export function isMachineConfirmed(provenance: OkfProvenance): boolean {
+  return (
+    typeof provenance.verified?.by === 'string' &&
+    provenance.verified.by.startsWith('process:') &&
+    provenance.verified.by !== IMPORT_PENDING_BY
+  );
 }
 
 export const TRUST_LABELS: Record<TrustStatus, string> = {

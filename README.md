@@ -59,6 +59,12 @@ També actualitza `public/manifest.json`, `index.html` (títol i descripció) i 
 
 > **Regla d'or:** les mètriques i les insígnies han de sortir d'evidències reals (`actionLogs`), no de clics ornamentals.
 
+### Circuit docent → alumne en 3 passos (company docent, sense codi)
+
+1. **Generar/importar el fitxer de casos** — Panell docent → «Casos personalitzats» → importa un `.json` o enganxa el JSON generat amb `docs/PAQUET_LLM_CASOS.md`. El cas queda **«⏳ Pendent de revisió docent»**.
+2. **Revisar** — Al mateix bloc, clica **«He revisat aquest cas»** (pots indicar les teves inicials; per defecte `docent`). El xip passa a **«✓ Validat docent»**. Si el cas es re-importa, torna a quedar pendent.
+3. **Exportar el paquet d'aula i compartir-lo** — Botó **«Exportar paquet d'aula (.json)»** (tots els casos o només els revisats; avisa si n'hi ha de pendents). L'alumnat el carrega des de la pantalla d'activitats amb **«Carregar paquet de l'aula (.json)»** (sense PIN docent; es desa al seu navegador i els casos apareixen a la seva llista amb l'etiqueta del paquet i l'estat de revisió). Es pot distribuir per Moodle o Classroom.
+
 ### 4. Crea el node OKF
 
 Copia la plantilla de `docs/OKF_NODE_TEMPLATE.md`, posa-hi el teu `okfNodeId` i el tipus `Simulador`, i enllaça'l al graf del centre. La secció 2 d'aquell document tens la **matriu de 5 criteris** per decidir si un simulador candidat val la pena.
@@ -96,6 +102,7 @@ npm run preview        # serveix dist/
 | `npm run lint:fix` | ESLint amb `--fix` |
 | `npm test` | Vitest (10 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`) |
 | `npm run test:watch` | Vitest en mode watch |
+| `npm run verify:derivative` | Copia el projecte a un directori temporal, hi sobreescriu `simulatorConfig.ts` i `src/content/` amb un derivat fictici (`tes-pilot`) i hi executa `tsc -b`, `vitest run` i `vite build` (al CI demostra que personalitzar no trenca res) |
 
 ### Variables d'entorn
 
@@ -120,7 +127,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 | Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent), `src/lib/actionLogger.ts`, `src/lib/analytics.ts` (intents avaluables vs esdeveniments de sistema), `src/lib/attemptStore.ts` (intents i Línies Vermelles persistents) |
 | Governança OKF v0.3 | `src/lib/okfGovernance.ts` (`OkfProvenance`, `trustStatus`, `validateProvenance`, `auditProvenance`, `importPendingProvenance`), `src/lib/sampleContent.ts`, `src/components/shared/TrustBadge.tsx` |
 | Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 1 cas d'exemple) i `src/components/shared/AuditAiStation.tsx` |
-| Factor Montse | `src/lib/customCasesSchema.ts` (zod), `src/lib/customCasesStore.ts` (localStorage), bloc «Casos personalitzats» al panell docent, `docs/PAQUET_LLM_CASOS.md` |
+| Factor Montse | `src/lib/customCasesSchema.ts` (zod: casos + `ClassroomPackV1Schema`), `src/lib/customCasesStore.ts` (revisió humana local), `src/lib/classroomPackStore.ts` (paquet carregat per l'alumne), bloc «Casos personalitzats» al panell docent, botó «Carregar paquet de l'aula» a l'estació, `docs/PAQUET_LLM_CASOS.md` |
 | Glossari i Anki | `src/lib/glossaryAnki.ts` (`<id>-glossari-anki.tsv`), flashcards al `DocumentationModal` |
 | Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
 | Panell docent | `src/modules/teacher/TeacherDashboard.tsx` (importació múltiple `.json`/`.csv`, zod, dedupe, KPIs, Recharts, `<details>` de reflexions, mapa àlies↔NIA, CSV agregat) |
@@ -169,6 +176,6 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
 
-**Versió:** v1.2.0 (2026-12-28) — plantilla real (config vs `src/content/`), avaluació fiable, offline intacte i CSV segur.
+**Versió:** v1.2.0 (2026-12-28) — plantilla real (config vs `src/content/`), circuit docent complet (`ClassroomPack`), avaluació fiable, offline intacte, CSV segur i verificació de derivat al CI.
 
 **Autor:** Josep Montañà Piqué

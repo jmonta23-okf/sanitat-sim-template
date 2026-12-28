@@ -21,7 +21,14 @@ import {
   type StorageLike,
 } from '../attemptStore';
 import { evaluateBadges } from '../badges';
-import { parseCustomCasesJson } from '../customCasesSchema';
+import {
+  buildClassroomPack,
+  parseClassroomPackJson,
+  parseCustomCasesJson,
+} from '../customCasesSchema';
+import { createCustomCasesStore } from '../customCasesStore';
+import { mergeAiAuditCases } from '../aiAuditEngine';
+import { isHumanReviewed } from '../okfGovernance';
 import { computeEvidence, type ModuleDescriptor } from '../evidence';
 import {
   buildAggregatedCsv,
@@ -31,6 +38,7 @@ import {
   type ActionLog,
 } from '../exportSchema';
 import { TRUST_LABELS, trustStatus } from '../okfGovernance';
+import { SAMPLE_AI_AUDIT_CASES } from '../aiAuditEngine';
 import {
   APP_SHELL_CACHE_PREFIX,
   USER_DATA_CACHE_PREFIX,
@@ -39,6 +47,8 @@ import {
   type PanicEnv,
 } from '../panicRgpd';
 import { buildAnkiTsv } from '../glossaryAnki';
+
+const REF_ID = simulatorConfig.sampleReferences[0].id;
 
 const MODULES: ModuleDescriptor[] = [
   { id: 'demo', label: 'Activitat d’exemple' },
@@ -82,7 +92,7 @@ const importedCase = {
     { text: 'Afirmació certa tres.', isFalse: false, explanation: 'És certa perquè clar.' },
   ],
   explanation: 'Cal detectar l’afirmació falsa i classificar-la correctament.',
-  referenceIds: ['rgpd'],
+  referenceIds: [REF_ID],
 };
 
 describe('1 · un simulador derivat fictici no trenca res', () => {
@@ -382,5 +392,200 @@ describe('6 · Pànic RGPD preserva l’offline i el CSV és segur', () => {
 
     const withoutNia = buildAggregatedCsv([payload], new Date('2026-12-01T10:10:00.000Z'));
     expect(withoutNia).toContain('A01;—;1r curs;');
+  });
+});
+
+
+describe('circuit complet Docent ↔ Alumne (paquet d’aula)', () => {
+  it('1–3 · importar (unverified) → «He revisat aquest cas» → exportar paquet → alumne el carrega com a validat', () => {
+    const storage = makeStorage();
+    const store = createCustomCasesStore(storage, () => '2026-12-28T10:00:00.000Z');
+
+    // 1. El docent importa un cas: queda pendent de revisió docent
+    const imported = parseCustomCasesJson(JSON.stringify({ cases: [importedCase] }), '2026-12-28');
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    const afterImport = store.add(imported.bundle);
+    const pending = afterImport.aiAuditCases[0];
+    expect(trustStatus(pending.provenance, '2026-12-28')).toBe('unverified');
+    expect(TRUST_LABELS.unverified).toBe('⏳ Pendent de revisió docent');
+
+    // 2. El docent clica «He revisat aquest cas»
+    const reviewed = store.review(pending.id, 'm.garcia');
+    const reviewedCase = reviewed.aiAuditCases[0];
+    expect(reviewedCase.provenance.verified?.by).toBe('human:m.garcia');
+    expect(isHumanReviewed(reviewedCase.provenance)).toBe(true);
+    expect(trustStatus(reviewedCase.provenance, '2026-12-28')).toBe('human-reviewed');
+    expect(TRUST_LABELS['human-reviewed']).toBe('✓ Validat docent');
+
+    // Si es re-importa el mateix cas, torna a quedar unverified
+    const reimported = store.add(imported.bundle);
+    expect(trustStatus(reimported.aiAuditCases[0].provenance, '2026-12-28')).toBe('unverified');
+
+    // 3. Revisat de nou → exporta el paquet d'aula
+    const reviewedAgain = store.review(pending.id, 'docent');
+    const pack = buildClassroomPack(reviewedAgain.aiAuditCases, {
+      title: 'Paquet de prova',
+      createdAt: '2026-12-28T10:05:00.000Z',
+    });
+    expect(pack.schemaVersion).toBe(1);
+    expect(pack.packId.startsWith('pack-paquet-de-prova-')).toBe(true);
+    expect(pack.cases[0].review?.by).toBe('human:docent');
+
+    // L'alumne el carrega (sense PIN): el cas apareix com a validat docent
+    const loaded = parseClassroomPackJson(JSON.stringify(pack), '2026-12-28');
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.pack.cases).toHaveLength(1);
+    expect(loaded.pack.reviewedCount).toBe(1);
+    expect(loaded.pack.pendingCount).toBe(0);
+    expect(loaded.pack.warnings).toEqual([]);
+    const studentCase = loaded.pack.cases[0];
+    expect(trustStatus(studentCase.provenance, '2026-12-28')).toBe('human-reviewed');
+    expect(isHumanReviewed(studentCase.provenance)).toBe(true);
+
+    // El cas apareix fusionat a la sessió de l'alumne
+    const session = mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, [], loaded.pack.cases);
+    expect(session.some((c) => c.id === pending.id)).toBe(true);
+  });
+
+  it('un paquet amb casos pendents avisa clarament i els deixa com a unverified', () => {
+    const imported = parseCustomCasesJson(JSON.stringify({ cases: [importedCase] }), '2026-12-28');
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+    const pendingCase = imported.bundle.aiAuditCases[0];
+    const pack = buildClassroomPack([pendingCase], {
+      title: 'Paquet pendent',
+      createdAt: '2026-12-28T10:05:00.000Z',
+    });
+    expect(pack.cases[0].review).toBeUndefined();
+
+    const loaded = parseClassroomPackJson(JSON.stringify(pack), '2026-12-28');
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.pack.pendingCount).toBe(1);
+    expect(loaded.pack.reviewedCount).toBe(0);
+    expect(loaded.pack.warnings.join(' ')).toContain('pendent');
+    expect(trustStatus(loaded.pack.cases[0].provenance, '2026-12-28')).toBe('unverified');
+  });
+
+  it('una signatura de revisió amb format invàlid es degrada a pendent', () => {
+    const imported = parseCustomCasesJson(JSON.stringify({ cases: [importedCase] }), '2026-12-28');
+    if (!imported.ok) throw new Error('cas de prova no vàlid');
+    const pack = buildClassroomPack(imported.bundle.aiAuditCases, {
+      title: 'Paquet manipulat',
+      createdAt: '2026-12-28T10:05:00.000Z',
+    });
+    const tampered = JSON.parse(JSON.stringify(pack)) as {
+      cases: { review?: unknown }[];
+    };
+    tampered.cases[0].review = { by: 'human:x', at: 'no-iso' };
+    const loaded = parseClassroomPackJson(JSON.stringify(tampered), '2026-12-28');
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(trustStatus(loaded.pack.cases[0].provenance, '2026-12-28')).toBe('unverified');
+    expect(loaded.pack.warnings.join(' ')).toContain('signatura');
+
+    tampered.cases[0].review = { by: 'docent-anonim', at: '2026-12-28' };
+    const noPrefix = parseClassroomPackJson(JSON.stringify(tampered), '2026-12-28');
+    expect(noPrefix.ok).toBe(true);
+    if (noPrefix.ok) {
+      expect(trustStatus(noPrefix.pack.cases[0].provenance, '2026-12-28')).toBe('unverified');
+    }
+  });
+
+  it('rebutja un paquet amb esquema invàlid', () => {
+    expect(parseClassroomPackJson('{ no és json', '2026-12-28').ok).toBe(false);
+    expect(parseClassroomPackJson(JSON.stringify({ schemaVersion: 2, cases: [] }), '2026-12-28').ok).toBe(false);
+  });
+});
+
+describe('circuit complet · Línia Vermella persistent, reintent i CSV final', () => {
+  it('4 · després d’una Línia Vermella i un remuntatge, el reintent dona 50 % amb durada > 0', () => {
+    const storage = makeStorage();
+    const first = createAttemptStore(storage).recordAttempt('A07', 'cas-docent-1', {
+      passed: false,
+      redLine: true,
+    });
+    expect(first.isRetry).toBe(false);
+
+    // Canvi de pestanya / recàrrega: nou magatzem sobre el mateix storage
+    const remounted = createAttemptStore(storage);
+    expect(hasActiveRedLine(remounted.get('A07', 'cas-docent-1'))).toBe(true);
+
+    const retry = remounted.recordAttempt('A07', 'cas-docent-1', { passed: true, redLine: false });
+    expect(retry.isRetry).toBe(true);
+    expect(retry.attemptNumber).toBe(2);
+    expect(hasActiveRedLine(retry.state)).toBe(false);
+
+    const logs: ActionLog[] = [
+      log({
+        studentId: 'A07',
+        caseId: 'cas-docent-1',
+        isError: true,
+        isRetry: false,
+        durationMs: elapsedMs(1000, 1000),
+      }),
+      log({
+        studentId: 'A07',
+        caseId: 'cas-docent-1',
+        isError: false,
+        isRetry: true,
+        durationMs: elapsedMs(2000, 3500),
+        timestamp: '2026-12-01T10:01:00.000Z',
+      }),
+      log({
+        studentId: 'A07',
+        action: 'red_line',
+        caseId: 'cas-docent-1',
+        isError: true,
+        timestamp: '2026-12-01T09:59:00.000Z',
+      }),
+      log({
+        studentId: 'A07',
+        action: 'module_complete',
+        caseId: undefined,
+        timestamp: '2026-12-01T10:02:00.000Z',
+      }),
+    ];
+    expect(logs[0].durationMs).toBeGreaterThan(0);
+    expect(logs[1].durationMs).toBe(1500);
+
+    const ev = computeEvidence(logs, MODULES);
+    expect(ev.gradedAttempts).toBe(2);
+    expect(ev.accuracyPct).toBe(50);
+    expect(ev.retries).toBe(1);
+    expect(ev.redLines).toBe(1);
+  });
+
+  it('5 · l’alumne exporta, el docent importa i el CSV resol el NIA i neutralitza =CMD', () => {
+    const payload = createExportPayload({
+      studentId: 'A07',
+      course: '1r curs',
+      reflection: '=CMD',
+      logs: [
+        log({ studentId: 'A07', caseId: 'cas-docent-1', isError: true }),
+        log({
+          studentId: 'A07',
+          caseId: 'cas-docent-1',
+          isError: false,
+          isRetry: true,
+          timestamp: '2026-12-01T10:01:00.000Z',
+        }),
+      ],
+      exportedAt: '2026-12-01T10:05:00.000Z',
+    });
+
+    const imported = parseExportJson(JSON.stringify(payload));
+    expect(imported.ok).toBe(true);
+    if (!imported.ok) return;
+
+    // Mapa local àlies↔NIA del docent (equivalent a aliasToNiaMap)
+    const aliasToNiaMap: Record<string, string> = { A07: 'NIA-777' };
+    const csv = buildAggregatedCsv([imported.payload], new Date('2026-12-01T10:10:00.000Z'), {
+      niaByAlias: aliasToNiaMap,
+    });
+    expect(csv).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(csv).toContain("A07;NIA-777;1r curs;2;1;1;'=CMD;1,2");
   });
 });

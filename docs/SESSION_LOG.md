@@ -112,9 +112,27 @@ credibilitat documental i blindar l’avaluació, l’offline i l’exportació 
   `buildAggregatedCsv` resol la columna **NIA** des del mapa àlies↔NIA.
 - **Tests**: nou `classroomWorkflow.test.ts` (recorregut d’aula de punta a punta); total 10 fitxers / 115 tests.
 
+### Part 2 (fase 3) · circuit docent complet i derivat al CI
+
+- **Revisió humana real**: botó **«He revisat aquest cas»** al panell docent (identificador/inicials
+  opcionals, per defecte `docent`) → `verified: { by: 'human:<id>', at }` → TrustBadge «✓ Validat
+  docent»; re-importar el cas el torna a `unverified`.
+- **`ClassroomPackV1Schema`** a `customCasesSchema.ts`: exportació del paquet d'aula des del panell
+  docent (tots o només revisats, amb avís si hi ha pendents) i càrrega per l'alumne **sense PIN**
+  des de la pantalla d'activitats (`classroomPackStore.ts`, etiqueta del paquet i estat de revisió).
+  Signatures de revisió invàlides es degraden a pendent amb avís.
+- **`scripts/verify-derivative.mjs`** + `npm run verify:derivative` + pas al CI: copia el projecte a
+  un temporal, hi instal·la un derivat fictici (`tes-pilot`, `TES`, `LOE`, PIN `9876`, nous mòduls,
+  glossari, referències, cas i documentació) i hi executa `tsc -b`, `vitest run` i `vite build`.
+- **Tests**: `classroomWorkflow.test.ts` ampliat amb el circuit complet Docent ↔ Alumne (import →
+  revisió → paquet → alumne; Línia Vermella persistent + reintent 50 %; exportació → CSV amb NIA i
+  `=CMD` neutralitzat) i tests despentinats de continguts del cicle concret.
+- **Docs**: `README.md` i `docs/PAQUET_LLM_CASOS.md` amb el circuit de 3 passos.
+
 ### Verificacions
 
 - `npx tsc -b` → 0 errors.
 - `npm run lint` → 0 errors i 0 warnings.
-- `npm test` → 10 fitxers / 115 tests en verd.
+- `npm test` → 10 fitxers / 121 tests en verd.
 - `npm run build` → OK (`dist/` < 1 MB, `dist/sw.js` regenerat).
+- `npm run verify:derivative` → 100 % en verd (tsc + tests + build del derivat `tes-pilot`).
