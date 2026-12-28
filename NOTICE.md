@@ -21,7 +21,18 @@
 
 Per tant, l'aplicació no constitueix un «sistema d'IA» sotmès a obligacions del RIA: és programari tradicional. Aquesta nota el documenta explícitament.
 
-### 1.2 Ús d'IA durant el desenvolupament
+### 1.1.1 Garanties OIA, MIAE i OKF v0.3
+
+| Codi | Compromís verificable |
+|:-----|:----------------------|
+| **OIA-04** | **Zero inferència emocional**: l'aplicació no analitza emocions, to de veu ni text lliure per inferir estats afectius. |
+| **OIA-05** | **Zero qualificació automàtica per IA**: les insígnies i percentatges són formatius; la qualificació oficial és del docent. |
+| **OIA-07** | **Declaració visible**: aquesta nota i el `LicenseFooter` de la interfície declaren l'absència d'IA en temps d'execució. |
+| **OIA-29** | Els casos d'«Audita la IA» són **exemples estàtics**; cap IA s'executa en temps real i les dades d'alumnes no es pugen a eines externes. |
+| **MIAE v2.1** | **Desenvolupament: Nivell 4** (cocreació humà-IA amb revisió docent final) · **Alumnat: Nivell 0** (sense IA). |
+| **OKF v0.3** | **Trust/freshness**: les referències i casos d'exemple porten `OkfProvenance` (`generated`, `verified`, `staleAfter`, `sources`). La verificació automàtica és sempre `process:template-init`; només el prefix `human:` compta com a revisió docent. Els casos importats queden com a `process:teacher-import-pending`. |
+
+### 1.2 Ús d'IA durant el desenvolupament (MIAE v2.1 · Nivell 4)
 
 La plantilla s'ha **dissenyat i programat amb assistència d'eines d'IA com a suport de desenvolupament** (generació i revisió de codi, redacció i revisió de documentació). El procés ha estat **home-màquina (human-in-the-loop)**:
 

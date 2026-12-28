@@ -35,3 +35,50 @@ permeti provar el flux sencer.
 - Publicar la demo a Cloudflare Workers (canviar `"name"` a `wrangler.jsonc`).
 - Substituir `DemoActivity` pel primer mòdul real en el simulador derivat.
 - Auditoria formal d'accessibilitat (axe/Lighthouse) pendent.
+
+---
+
+## Sessió 2 · 2026-12-28 · Sprint v1.1.0 — retroport OKF v0.3, MIAE v2.1, Flashcards/Anki, Factor Montse i motor «Audita la IA»
+
+**Objectiu:** retroportar a la plantilla les peces genèriques del sprint v1.1.0 sense arrossegar
+cap domini específic (ni restes de cap simulador derivat).
+
+### Què s’ha creat
+
+- **Governança OKF v0.3** (`src/lib/okfGovernance.ts`, `src/components/shared/TrustBadge.tsx`,
+  `src/lib/sampleContent.ts`): `OkfProvenance` (`generated`, `verified`, `staleAfter`, `sources`),
+  `trustStatus()` (`human-reviewed` només amb prefix `human:` / `machine-confirmed` / `stale` /
+  `unverified`), `validateProvenance()`, `auditProvenance()` (per defecte
+  `process:template-init`) i `importPendingProvenance()`. Connectat a les referències d’exemple i
+  al cas d’exemple d’«Audita la IA».
+- **Bundle OKF**: `index.md` (`okf_version: "0.3"`), `docs/adr/0001-zero-ia-runtime.md`,
+  `0002-marc-curricular-configurable.md` (LOE ↔ LOGSE via `curriculumFramework`) i
+  `0003-offline-pwa-wrangler.md`. `NOTICE.md`, `LicenseFooter.tsx` i `docs/OKF_NODE_TEMPLATE.md`
+  amb **MIAE v2.1** (Nivell 4 dev / Nivell 0 alumne) i els camps `okf_trust`/`stale_after`.
+- **Flashcards + Anki**: `src/lib/glossaryAnki.ts` (TSV 2 columnes + BOM UTF-8, nom
+  `<simulatorConfig.id>-glossari-anki.tsv`) i commutador Llista/Targetes amb «Encara no la sé» al
+  `DocumentationModal`.
+- **Motor «Audita la IA» genèric**: `src/lib/aiAuditEngine.ts` (avaluació pura, categories,
+  falsos positius, Línia Vermella, sessió) + `src/components/shared/AuditAiStation.tsx` amb **1 cas
+  d’exemple** substituïble, `TrustBadge`, `ReferenceList` i `logAction` a Dexie.
+- **Factor Montse genèric**: `customCasesSchema.ts` (zod, força `process:teacher-import-pending`
+  fins i tot si el JSON diu `human:`), `customCasesStore.ts` (clau localStorage amb
+  `simulatorConfig.id`), bloc «Casos personalitzats» al `TeacherDashboard` amb
+  `DataSensitivityWarning`, i `docs/PAQUET_LLM_CASOS.md` agnòstic de cicle.
+- **Tests**: `okfGovernance.test.ts`, `customCases.test.ts`, `glossaryAnki.test.ts`,
+  `aiAuditEngine.test.ts`; `configIntegrity.test.ts` ampliat amb **0 restes** de `TCAI`, `FARMA`,
+  `ODONTO`, `SIS-DAS`, normativa LOGSE específica, `Odontograma`, `Spaulding`, `xtec`, `192.168.`
+  i `fonts.googleapis.com`.
+
+### Verificacions
+
+- `npx tsc -b` → 0 errors.
+- `npm run lint` → 0 errors i 0 warnings.
+- `npm test` → 9 fitxers / 100 tests en verd.
+- `npm run build` → `dist/` < 1 MB, `dist/sw.js` regenerat.
+- Versió **1.1.0** a `package.json`, `package-lock.json`, `simulatorConfig.ts` i aquest registre.
+
+### Oberts / següents passos
+
+- Substituir el cas d’exemple d’«Audita la IA» i el glossari pels del cicle nou.
+- Revisió docent de les referències d’exemple per passar de `machine-confirmed` a `human-reviewed`.

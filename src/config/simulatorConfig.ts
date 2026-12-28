@@ -1,7 +1,7 @@
 /**
  * simulatorConfig.ts — FITXER ÚNIC D'ADAPTACIÓ del simulador.
  *
- * Quan es crea un simulador nou a partir d'aquesta plantilla (p. ex. `TCAI-SIM`),
+ * Quan es crea un simulador nou a partir d'aquesta plantilla (p. ex. `EL-TEU-SIM`),
  * tot el que canvia d'un centre/cicle a un altre es concentra aquí:
  * identitat, marc normatiu, mòduls, glossari, referències i PIN docent per defecte.
  * La resta de `src/` és capa comuna reutilitzable i no s'ha de tocar si no cal.
@@ -60,6 +60,12 @@ export interface SimulatorConfig {
   glossaryTerms: GlossaryTerm[];
   sampleReferences: OfficialReference[];
   defaultTeacherPinFallback: string;
+  /**
+   * Marc curricular del cicle: 'LOE' (MP / RA / CA) o 'LOGSE' (Crèdits / OT / IA).
+   * La resta de la plantilla és agnòstica: només cal triar-lo aquí i etiquetar
+   * els `raTags` dels mòduls segons el marc (vegeu docs/adr/0002).
+   */
+  curriculumFramework: 'LOE' | 'LOGSE';
 }
 
 /** Claus d'emmagatzematge local (es poden deixar igual o prefixar amb l'`id`). */
@@ -69,7 +75,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: 'sanitat-sim-template',
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.0.0',
+  version: '1.1.0',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -87,6 +93,15 @@ export const simulatorConfig: SimulatorConfig = {
       description:
         'Mòdul mínim per provar el flux complet: acció de l’alumne, registre local, resum i exportació.',
       route: '/demo',
+      allowedRoles: ['student_year1', 'student_year2'],
+      raTags: ['RA1'],
+    },
+    {
+      id: 'audit-ai',
+      label: 'Audita la IA (exemple)',
+      description:
+        'Motor genèric per auditar respostes plausibles d’una IA: marcar afirmacions falses, evitar falsos positius, classificar l’error i contrastar amb fonts oficials.',
+      route: '/audita-la-ia',
       allowedRoles: ['student_year1', 'student_year2'],
       raTags: ['RA1'],
     },
@@ -143,9 +158,36 @@ export const simulatorConfig: SimulatorConfig = {
     },
   ],
   defaultTeacherPinFallback: '1234',
+  curriculumFramework: 'LOE',
 };
+
+/** Etiquetes del marc curricular segons `curriculumFramework`. */
+export const CURRICULUM_LABELS: Record<
+  'LOE' | 'LOGSE',
+  { unit: string; outcome: string; criteria: string }
+> = {
+  LOE: { unit: 'Mòdul', outcome: 'RA', criteria: 'CA' },
+  LOGSE: { unit: 'Crèdit', outcome: 'OT', criteria: 'IA' },
+};
+
+/** Retorna les etiquetes del marc curricular actiu. */
+export function curriculumLabels(): { unit: string; outcome: string; criteria: string } {
+  return CURRICULUM_LABELS[simulatorConfig.curriculumFramework];
+}
 
 /** Retorna la configuració d'un mòdul pel seu `id` (o `undefined`). */
 export function findModule(moduleId: string): SimulatorModuleConfig | undefined {
   return simulatorConfig.modules.find((m) => m.id === moduleId);
+}
+
+/** Retorna una referència oficial pel seu `id` (o `undefined`). */
+export function getReference(refId: string): OfficialReference | undefined {
+  return simulatorConfig.sampleReferences.find((r) => r.id === refId);
+}
+
+/** Retorna les referències oficials d'una llista d'ids (les que existeixin). */
+export function getReferences(refIds: readonly string[]): OfficialReference[] {
+  return refIds
+    .map((id) => getReference(id))
+    .filter((ref): ref is OfficialReference => ref !== undefined);
 }

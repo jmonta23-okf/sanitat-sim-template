@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { simulatorConfig } from '../../config/simulatorConfig';
+import { curriculumLabels, simulatorConfig } from '../../config/simulatorConfig';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.css', '.json', '.html', '.svg']);
@@ -32,6 +32,11 @@ const FORBIDDEN: { token: string; label: string; caseInsensitive?: boolean }[] =
   { token: 'fonts.googleapis.com', label: 'Google Fonts externes', caseInsensitive: true },
   { token: 'jmonta23-pixel', label: 'usuari antic de GitHub', caseInsensitive: true },
   { token: '@rolldown/binding', label: 'binding de plataforma' },
+  { token: 'TCAI', label: 'restes d’un simulador derivat' },
+  { token: 'Decret 203/1997', label: 'normativa LOGSE específica' },
+  { token: 'Decret 27/1999', label: 'normativa específica de residus' },
+  { token: 'Odontograma', label: 'contingut específic odontològic', caseInsensitive: true },
+  { token: 'Spaulding', label: 'contingut específic d’esterilització', caseInsensitive: true },
 ];
 
 describe('configIntegrity: cap resta dels simuladors anteriors', () => {
@@ -71,7 +76,7 @@ describe('configIntegrity: cap resta dels simuladors anteriors', () => {
 describe('configIntegrity: simulatorConfig', () => {
   it('identitat bàsica completa', () => {
     expect(simulatorConfig.id).toBe('sanitat-sim-template');
-    expect(simulatorConfig.version).toBe('1.0.0');
+    expect(simulatorConfig.version).toBe('1.1.0');
     expect(simulatorConfig.okfNodeId.endsWith('-SIM-01')).toBe(true);
     expect(simulatorConfig.dataReferenceDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(simulatorConfig.repoUrl.startsWith('https://github.com/')).toBe(true);
@@ -109,6 +114,14 @@ describe('configIntegrity: simulatorConfig', () => {
   it('PIN docent per defecte 1234', () => {
     expect(simulatorConfig.defaultTeacherPinFallback).toBe('1234');
   });
+
+  it('el marc curricular és configurable (LOE o LOGSE)', () => {
+    expect(['LOE', 'LOGSE']).toContain(simulatorConfig.curriculumFramework);
+    const labels = curriculumLabels();
+    expect(labels.unit.length).toBeGreaterThan(0);
+    expect(labels.outcome.length).toBeGreaterThan(0);
+    expect(labels.criteria.length).toBeGreaterThan(0);
+  });
 });
 
 describe('configIntegrity: package.json', () => {
@@ -123,7 +136,7 @@ describe('configIntegrity: package.json', () => {
 
   it('metadades i llicència GPL-3.0-only', () => {
     expect(pkg.name).toBe('sanitat-sim-template');
-    expect(pkg.version).toBe('1.0.0');
+    expect(pkg.version).toBe('1.1.0');
     expect(pkg.license).toBe('GPL-3.0-only');
   });
 

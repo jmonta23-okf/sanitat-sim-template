@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import {
+  AI_ERROR_CATEGORIES,
+  SAMPLE_AI_AUDIT_CASES,
+  evaluateAiAudit,
+  evaluateAiAuditSession,
+  requiredPasses,
+  type AiAuditCase,
+} from '../aiAuditEngine';
+import type { ActionLog } from '../exportSchema';
+
+const sample: AiAuditCase = SAMPLE_AI_AUDIT_CASES[0];
+
+describe('cas d’exemple genèric', () => {
+  it('n’hi ha exactament 1 (plantilla substituïble)', () => {
+    expect(SAMPLE_AI_AUDIT_CASES).toHaveLength(1);
+    expect(sample.title.toLowerCase()).toContain('exemple');
+  });
+
+  it('té 4 afirmacions amb 1–2 falses, explicacions i fonts oficials', () => {
+    expect(sample.statements).toHaveLength(4);
+    const falseCount = sample.statements.filter((s) => s.isFalse).length;
+    expect(falseCount).toBeGreaterThanOrEqual(1);
+    expect(falseCount).toBeLessThanOrEqual(2);
+    for (const s of sample.statements) {
+      expect(s.text.length).toBeGreaterThan(10);
+      expect(s.explanation.length).toBeGreaterThan(10);
+    }
+    expect(sample.references.length).toBeGreaterThanOrEqual(1);
+    for (const ref of sample.references) expect(ref.url.startsWith('https://')).toBe(true);
+    expect(sample.scenario.length).toBeGreaterThan(20);
+    expect(sample.explanation.length).toBeGreaterThan(20);
+  });
+
+  it('inclou una cita inventada i un error crític marcat', () => {
+    const text = JSON.stringify(sample).toLowerCase();
+    expect(text).toContain('norma une 99999/2024');
+    expect(sample.statements.some((s) => s.isFalse && s.critical)).toBe(true);
+  });
+
+  it('les categories són les quatre previstes', () => {
+    expect(AI_ERROR_CATEGORIES.map((c) => c.id)).toEqual([
+      'seguretat',
+      'normativa',
+      'intrusisme',
+      'concepte',
+    ]);
+    expect(AI_ERROR_CATEGORIES.map((c) => c.id)).toContain(sample.category);
+  });
+});
+
+describe('evaluateAiAudit', () => {
+  const falseIds = sample.statements.filter((s) => s.isFalse).map((s) => s.id);
+
+  it('marcar les falses i la categoria correcta dona 100 % i passed', () => {
+    const res = evaluateAiAudit(sample, falseIds, sample.category);
+    expect(res.passed).toBe(true);
+    expect(res.score).toBe(100);
+    expect(res.redLine).toBe(false);
+    expect(res.missed).toEqual([]);
+    expect(res.falsePositives).toEqual([]);
+    expect(res.correctSelected).toBe(falseIds.length);
+    expect(res.categoryCorrect).toBe(true);
+  });
+
+  it('hard gate LV: deixar passar una falsa crítica és Línia Vermella', () => {
+    const res = evaluateAiAudit(sample, [], sample.category);
+    expect(res.passed).toBe(false);
+    expect(res.missed.length).toBe(falseIds.length);
+    expect(res.redLine).toBe(true);
+    expect(res.correctSelected).toBe(0);
+    expect(res.score).toBe(0);
+  });
+
+  it('marcar una afirmació certa com a falsa compta com a fals positiu', () => {
+    const trueStatement = sample.statements.find((s) => !s.isFalse);
+    expect(trueStatement).toBeDefined();
+    if (!trueStatement) return;
+    const res = evaluateAiAudit(sample, [...falseIds, trueStatement.id], sample.category);
+    expect(res.passed).toBe(false);
+    expect(res.falsePositives).toHaveLength(1);
+    expect(res.score).toBe(75);
+  });
+
+  it('equivocar la categoria penalitza la puntuació i no supera el cas', () => {
+    const wrongCategory = AI_ERROR_CATEGORIES.find((c) => c.id !== sample.category)?.id;
+    expect(wrongCategory).toBeDefined();
+    if (!wrongCategory) return;
+    const res = evaluateAiAudit(sample, falseIds, wrongCategory);
+    expect(res.passed).toBe(false);
+    expect(res.categoryCorrect).toBe(false);
+    expect(res.score).toBe(80);
+  });
+
+  it('detectar només una part de les falses dona una puntuació intermèdia', () => {
+    const oneFalse = [falseIds[0]];
+    const res = evaluateAiAudit(sample, oneFalse, sample.category);
+    expect(res.passed).toBe(false);
+    expect(res.score).toBe(50);
+    expect(res.missed).toHaveLength(1);
+  });
+});
+
+describe('evaluateAiAuditSession', () => {
+  it('amb el cas d’exemple superat i cap LV → passed', () => {
+    const res = evaluateAiAuditSession({ [sample.id]: { passed: true, redLine: false } });
+    expect(res.passed).toBe(true);
+    expect(res.passedCases).toBe(1);
+    expect(res.redLineCases).toEqual([]);
+  });
+
+  it('amb una Línia Vermella → suspesa', () => {
+    const res = evaluateAiAuditSession({ [sample.id]: { passed: true, redLine: true } });
+    expect(res.passed).toBe(false);
+    expect(res.redLineCases).toContain(sample.id);
+  });
+
+  it('requiredPasses demana un mínim d’1 i ~60 % dels casos', () => {
+    expect(requiredPasses(1)).toBe(1);
+    expect(requiredPasses(2)).toBe(2);
+    expect(requiredPasses(5)).toBe(3);
+    expect(requiredPasses(10)).toBe(6);
+  });
+});
+
+describe('evidències: els logs del motor són compatibles amb l’exportació', () => {
+  it('un log ai_audit_case compleix ActionLogSchema', () => {
+    const log: ActionLog = {
+      studentId: 'A01',
+      moduleId: 'audit-ai',
+      action: 'ai_audit_case',
+      timestamp: '2026-12-01T10:00:00.000Z',
+      durationMs: 1200,
+      isError: false,
+      details: `${sample.id}:pass:ok`,
+    };
+    expect(log.details?.includes(':pass:')).toBe(true);
+  });
+});

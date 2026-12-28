@@ -4,7 +4,9 @@
 
 **Repositori:** <https://github.com/jmonta23-okf/sanitat-sim-template> · **Issues:** <https://github.com/jmonta23-okf/sanitat-sim-template/issues>
 
-Aquesta plantilla no és un simulador acabat: és la **capa comuna ja provada** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, PWA amb Service Worker autogenerat) més una **pàgina d'exemple** per comprovar el flux sencer. Tot el que és específic d'un cicle o d'un mòdul viu al fitxer `src/config/simulatorConfig.ts`.
+Aquesta plantilla no és un simulador acabat: és la **capa comuna ja provada** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) més una **pàgina d'exemple**, un **motor genèric «Audita la IA»**, governança **OKF v0.3** i importador local de casos. Tot el que és específic d'un cicle o d'un mòdul viu al fitxer `src/config/simulatorConfig.ts`.
+
+La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`).
 
 ---
 
@@ -36,6 +38,7 @@ npm ci
 | `glossaryTerms[]` | Termes del glossari (mínim 3) amb definició i equivalents opcionals |
 | `sampleReferences[]` | 1–2 fonts oficials de referència (`OfficialReference`) |
 | `defaultTeacherPinFallback` | PIN docent per defecte (`'1234'`; es pot sobreescriure amb `VITE_TEACHER_PIN`) |
+| `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); les etiquetes surten de `curriculumLabels()` |
 
 També actualitza `public/manifest.json`, `index.html` (títol i descripció) i el camp `name` de `wrangler.jsonc`.
 
@@ -83,7 +86,7 @@ npm run preview        # serveix dist/
 | `npm run preview` | Serveix `dist/` |
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
-| `npm test` | Vitest (`panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`) |
+| `npm test` | Vitest (9 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`) |
 | `npm run test:watch` | Vitest en mode watch |
 
 ### Variables d'entorn
@@ -106,6 +109,10 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 | RGPD | `src/lib/panicRgpd.ts`, `src/components/rgpd/PanicRgpdButton.tsx` (2 passos, escriure `ESBORRAR`), `DataSensitivityWarning.tsx` |
 | Exportació | `src/lib/exportSchema.ts` (zod v1, `anonymized: true` per defecte, `dedupeLogs`, `buildAggregatedCsv` amb BOM UTF-8 + `;` + `,`), `src/lib/reflection.ts` |
 | Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent) |
+| Governança OKF v0.3 | `src/lib/okfGovernance.ts` (`OkfProvenance`, `trustStatus`, `validateProvenance`, `auditProvenance`, `importPendingProvenance`), `src/lib/sampleContent.ts`, `src/components/shared/TrustBadge.tsx` |
+| Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 1 cas d'exemple) i `src/components/shared/AuditAiStation.tsx` |
+| Factor Montse | `src/lib/customCasesSchema.ts` (zod), `src/lib/customCasesStore.ts` (localStorage), bloc «Casos personalitzats» al panell docent, `docs/PAQUET_LLM_CASOS.md` |
+| Glossari i Anki | `src/lib/glossaryAnki.ts` (`<id>-glossari-anki.tsv`), flashcards al `DocumentationModal` |
 | Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
 | Panell docent | `src/modules/teacher/TeacherDashboard.tsx` (importació múltiple `.json`/`.csv`, zod, dedupe, KPIs, Recharts, `<details>` de reflexions, mapa àlies↔NIA, CSV agregat) |
 | Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export anonimitzat) |
@@ -130,6 +137,9 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 - L'exportació és **anonimitzada per defecte** (només `studentId`/àlies) i admet una reflexió de fins a 1.000 caràcters.
 - Els JSON/CSV de l'alumnat **no s'han de pujar a eines d'IA externes**.
 - Cap petició externa: sense Google Fonts (tipografies del sistema), sense analítica, sense CDN.
+- **MIAE v2.1:** Desenvolupament **Nivell 4** (cocreació humà-IA) · Ús d'alumnat **Nivell 0** (sense IA).
+- **OKF v0.3 (trust/freshness):** les referències i casos d'exemple porten procedència estructurada (`verified.by: process:template-init`, `staleAfter: 2027-06-30`) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent; els casos personalitzats queden com a `process:teacher-import-pending`.
+- **Glossari:** commutador **Llista / Targetes (Flashcards)** amb «Encara no la sé» i exportació **Anki `.tsv`** (UTF-8 BOM).
 
 ---
 
@@ -146,5 +156,7 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Codi: **GNU GPL v3.0** (`LICENSE`).
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
+
+**Versió:** v1.1.0 (2026-12-28) — OKF v0.3, MIAE v2.1, ADR, Flashcards/Anki, Factor Montse i motor «Audita la IA».
 
 **Autor:** Josep Montañà Piqué

@@ -1,5 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { BookOpen, ClipboardList, FlaskConical, GraduationCap, ShieldCheck, UserCog } from 'lucide-react';
+import {
+  BookOpen,
+  ClipboardList,
+  FlaskConical,
+  GraduationCap,
+  ScanSearch,
+  ShieldCheck,
+  UserCog,
+} from 'lucide-react';
 import { simulatorConfig } from './config/simulatorConfig';
 import { useAuthStore } from './store/useAuthStore';
 import RoleSelectorModal from './components/auth/RoleSelectorModal';
@@ -9,10 +17,16 @@ import { DocumentationModal } from './components/shared/DocumentationModal';
 import { PwaNotice } from './components/shared/PwaNotice';
 import { ReferenceList } from './components/shared/ReferenceList';
 import StudentDebrief from './components/shared/StudentDebrief';
+import AuditAiStation from './components/shared/AuditAiStation';
+import { LicenseFooter } from './components/shared/LicenseFooter';
+import { TrustBadge } from './components/shared/TrustBadge';
+import { templateReferenceProvenance } from './lib/sampleContent';
 import DemoActivity from './modules/demo/DemoActivity';
 import TeacherDashboard from './modules/teacher/TeacherDashboard';
 
-type View = 'demo' | 'debrief' | 'teacher';
+type View = 'demo' | 'audit-ai' | 'debrief' | 'teacher';
+
+const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 const ROLE_LABEL: Record<string, string> = {
   student_year1: 'Alumne · 1r curs',
@@ -111,6 +125,7 @@ export default function App() {
           ) : (
             <>
               {navButton('demo', 'Activitat d’exemple', <FlaskConical size={14} aria-hidden="true" />)}
+              {navButton('audit-ai', 'Audita la IA', <ScanSearch size={14} aria-hidden="true" />)}
               {navButton('debrief', 'Resum i exportació', <GraduationCap size={14} aria-hidden="true" />)}
             </>
           )}
@@ -125,6 +140,16 @@ export default function App() {
             reason="L’activitat d’exemple és per a l’alumnat. Canvia de perfil."
           >
             <DemoActivity />
+          </RequireRole>
+        )}
+
+        {activeView === 'audit-ai' && (
+          <RequireRole
+            allowed={['student_year1', 'student_year2']}
+            onGoHome={() => setView('demo')}
+            reason="«Audita la IA» és per a l’alumnat. Canvia de perfil."
+          >
+            <AuditAiStation />
           </RequireRole>
         )}
 
@@ -149,17 +174,13 @@ export default function App() {
         )}
 
         <div className="mt-6 space-y-4">
-          <ReferenceList references={simulatorConfig.sampleReferences} />
-          <footer className="border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-400">
-            <p>
-              {simulatorConfig.name} v{simulatorConfig.version} · {simulatorConfig.cycle} · Node
-              OKF <span className="font-mono">{simulatorConfig.okfNodeId}</span>
-            </p>
-            <p className="mt-1">
-              Codi sota GNU GPL v3.0 · continguts sota CC BY-SA 4.0 · cap IA en temps d’execució ·
-              dades 100 % locals al navegador. Vegeu NOTICE.md.
-            </p>
-          </footer>
+          <div>
+            <div className="mb-1.5 flex items-center justify-end">
+              <TrustBadge provenance={templateReferenceProvenance} todayIso={TODAY_ISO} />
+            </div>
+            <ReferenceList references={simulatorConfig.sampleReferences} />
+          </div>
+          <LicenseFooter />
         </div>
       </main>
 

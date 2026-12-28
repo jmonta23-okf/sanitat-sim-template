@@ -36,6 +36,12 @@ references:
     year: "2026"
     url: "https://<font-oficial>"
 ai_runtime: false
+miae: "v2.1 — Desenvolupament: Nivell 4 (cocreació humà-IA) · Alumnat: Nivell 0 (sense IA)"
+oia: [OIA-04, OIA-05, OIA-07, OIA-29]
+okf_trust:
+  verified_by: "process:template-init"   # canvia a "human:<docent>" NOMÉS amb revisió humana real
+  stale_after: 2027-06-30                # ISO YYYY-MM-DD (freshness OKF v0.3)
+  human_reviewed: false
 human_in_the_loop: true
 tags: [simulador, formacio-professional, sanitari, okf]
 ---
@@ -61,6 +67,14 @@ tags: [simulador, formacio-professional, sanitari, okf]
 ## Avaluació
 
 <Com s'avalua amb evidències reals (`actionLogs`) i insígnies formatives.>
+
+## Governança OKF v0.3 (trust/freshness)
+
+- `verified.by` només pot començar per `human:` si una persona ha revisat el node; la verificació
+  automàtica es marca `process:template-init` (o `process:teacher-import-pending` per a casos
+  importats).
+- `stale_after` fixa la data de caducitat (p. ex. `2027-06-30`, curs 2026-2027): passada aquesta
+  data, l'estat de confiança passa a `stale` i cal revisar el contingut.
 ```
 
 ---

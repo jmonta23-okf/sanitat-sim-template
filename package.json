@@ -1,7 +1,7 @@
 {
   "name": "sanitat-sim-template",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Plantilla de simulador web local per a formació sanitària (React 19 + Vite 8 + Tailwind 4 + Dexie + Zod), offline-first i RGPD per disseny.",
   "license": "GPL-3.0-only",
   "type": "module",
