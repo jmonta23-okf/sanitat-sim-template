@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { executePanicRgpd, type PanicEnv } from '../panicRgpd';
+import {
+  defaultStudentPanicEnv,
+  executePanicRgpd,
+  executeStudentPanic,
+  type PanicEnv,
+  type StudentPanicEnv,
+} from '../panicRgpd';
+import { STORAGE_PREFIX, simulatorConfig } from '../../config/simulatorConfig';
+import { attemptStorageKey } from '../attemptStore';
+import { reflectionKey } from '../reflection';
 
 function makeEnv(overrides: Partial<PanicEnv> = {}): PanicEnv {
   return {
@@ -68,5 +77,57 @@ describe('executePanicRgpd', () => {
     const b = await executePanicRgpd(env);
     expect(a).toEqual(b);
     expect(env.deleteDatabase).toHaveBeenCalledTimes(2);
+  });
+});
+
+
+describe('Pànic de l’alumne actiu vs Pànic global del docent', () => {
+  it('l’alumne esborra només les seves dades i no toca les del docent ni les d’altres alumnes', async () => {
+    const data = new Map<string, string>([
+      [reflectionKey('A01'), 'reflexió A01'],
+      [attemptStorageKey('A01'), '{}'],
+      [attemptStorageKey('A02'), '{}'],
+      [reflectionKey('A02'), 'reflexió A02'],
+      [`${STORAGE_PREFIX}-auth`, '{"state":{}}'],
+      [`${simulatorConfig.id}:custom-cases`, '{"aiAuditCases":[]}'],
+      [`${STORAGE_PREFIX}:classroom-pack:${simulatorConfig.id}`, '{}'],
+      [`${STORAGE_PREFIX}:alias-nia`, 'A01:NIA-001'],
+    ]);
+    vi.stubGlobal('localStorage', {
+      removeItem: (key: string) => {
+        data.delete(key);
+      },
+    });
+
+    defaultStudentPanicEnv('A01').clearStudentLocal();
+
+    expect(data.has(reflectionKey('A01'))).toBe(false);
+    expect(data.has(attemptStorageKey('A01'))).toBe(false);
+    expect(data.has(`${STORAGE_PREFIX}-auth`)).toBe(false);
+    expect(data.has(attemptStorageKey('A02'))).toBe(true);
+    expect(data.has(reflectionKey('A02'))).toBe(true);
+    expect(data.has(`${simulatorConfig.id}:custom-cases`)).toBe(true);
+    expect(data.has(`${STORAGE_PREFIX}:alias-nia`)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
+  it('el pànic de l’alumne no esborra cachés ni sessionStorage (només dades del codi actiu)', async () => {
+    const studentEnv: StudentPanicEnv = {
+      deleteStudentData: vi.fn(async () => undefined),
+      clearStudentLocal: vi.fn(),
+    };
+    const report = await executeStudentPanic('A01', studentEnv);
+    expect(report).toEqual({ indexedDb: true, localStorage: true, errors: [] });
+    expect(studentEnv.deleteStudentData).toHaveBeenCalledTimes(1);
+    expect(studentEnv.clearStudentLocal).toHaveBeenCalledTimes(1);
+  });
+
+  it('el pànic global (només docent) sí que esborra tot el navegador', async () => {
+    const env = makeEnv();
+    const report = await executePanicRgpd(env);
+    expect(report.indexedDb).toBe(true);
+    expect(report.localStorage).toBe(true);
+    expect(report.sessionStorage).toBe(true);
+    expect(report.cachesDeleted).toBe(3);
   });
 });

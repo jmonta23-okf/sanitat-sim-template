@@ -11,7 +11,12 @@
 
 import type { OfficialReference } from '../config/simulatorConfig';
 
-export type TrustStatus = 'human-reviewed' | 'machine-confirmed' | 'stale' | 'unverified';
+export type TrustStatus =
+  | 'human-reviewed'
+  | 'declared-in-pack'
+  | 'machine-confirmed'
+  | 'stale'
+  | 'unverified';
 
 export interface OkfProvenance {
   generated: { by: string; at: string };
@@ -54,7 +59,10 @@ export function isValidIsoTimestamp(value: string): boolean {
  * Ordre de decisió:
  *   1. Sense `verified` → 'unverified'.
  *   2. `todayIso > staleAfter` → 'stale'.
- *   3. `verified.by` amb prefix `human:` → 'human-reviewed'.
+ *   3. `verified.by` amb prefix `human:` → 'human-reviewed' (només revisió
+ *      feta localment pel docent al seu navegador).
+ *   3b. `verified.by` amb prefix `declared:` → 'declared-in-pack' (el fitxer
+ *      declara una revisió humana, però no s'ha pogut verificar localment).
  *   4. Qualsevol altre `verified.by` → 'machine-confirmed'.
  *
  * `machine-confirmed` NOMÉS s'ha de fer servir quan hi ha hagut una
@@ -65,6 +73,7 @@ export function isValidIsoTimestamp(value: string): boolean {
 export function trustStatus(provenance: OkfProvenance, todayIso: string): TrustStatus {
   if (!provenance.verified) return 'unverified';
   if (todayIso > provenance.staleAfter) return 'stale';
+  if (provenance.verified.by.startsWith('declared:')) return 'declared-in-pack';
   return provenance.verified.by.startsWith('human:') ? 'human-reviewed' : 'machine-confirmed';
 }
 
@@ -84,6 +93,7 @@ export function isMachineConfirmed(provenance: OkfProvenance): boolean {
 
 export const TRUST_LABELS: Record<TrustStatus, string> = {
   'human-reviewed': '✓ Validat docent',
+  'declared-in-pack': '📄 Revisió declarada al fitxer',
   'machine-confirmed': '⚙ Comprovació automàtica',
   stale: '⏳ Caducat — cal revisió docent',
   unverified: '⏳ Pendent de revisió docent',
@@ -102,7 +112,7 @@ export function validateProvenance(provenance: OkfProvenance): string[] {
   }
   if (provenance.sources.length === 0) errors.push('sources');
   for (const ref of provenance.sources) {
-    if (!ref.url.startsWith('https://')) errors.push(`sources:${ref.id}`);
+    if (ref.url && !ref.url.startsWith('https://')) errors.push(`sources:${ref.id}`);
   }
   return errors;
 }

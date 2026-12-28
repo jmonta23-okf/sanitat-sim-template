@@ -1,28 +1,45 @@
 // ═══ BOTÓ «PÀNIC RGPD» — ESBORRAT EN 2 PASSOS ═══
 // Diàleg accessible (role="dialog", aria-modal, Escape) amb confirmació en dos
 // passos: primer es mostra què s'esborrarà i després cal escriure ESBORRAR.
+//
+// · variant="student" (per defecte): esborra NOMÉS les dades de l'alumne actiu.
+//   No toca els casos personalitzats del docent, ni el mapa àlies↔NIA, ni les
+//   dades d'altres alumnes, ni la caché offline de l'aplicació.
+// · variant="global": esborrat TOTAL del navegador; només s'ofereix dins del
+//   panell docent (protegit pel PIN).
 
 import { useCallback, useEffect, useRef, useState, type FC } from 'react';
 import { RotateCcw, ShieldAlert, Trash2, X } from 'lucide-react';
-import { executePanicRgpd } from '../../lib/panicRgpd';
+import { executePanicRgpd, executeStudentPanic } from '../../lib/panicRgpd';
+import { useAuthStore } from '../../store/useAuthStore';
+import { simulatorConfig } from '../../config/simulatorConfig';
 
 export const PANIC_CONFIRM_WORD = 'ESBORRAR';
 
 interface PanicRgpdButtonProps {
   label?: string;
   className?: string;
+  /** `student` (per defecte) esborra només l'alumne actiu; `global` tot el navegador. */
+  variant?: 'student' | 'global';
 }
 
 export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
-  label = 'Pànic RGPD (esborra dades)',
+  label,
   className = '',
+  variant = 'student',
 }) => {
+  const studentId = useAuthStore((s) => s.studentId);
+  const isGlobal = variant === 'global';
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [text, setText] = useState('');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const buttonLabel =
+    label ??
+    (isGlobal ? 'Pànic RGPD · Esborrar tot el navegador' : 'Pànic RGPD · Esborrar les meves dades');
 
   const close = useCallback(() => {
     if (working) return;
@@ -52,7 +69,9 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
     setWorking(true);
     setError('');
     try {
-      const report = await executePanicRgpd();
+      const report = isGlobal
+        ? await executePanicRgpd()
+        : await executeStudentPanic(studentId);
       if (report.errors.length > 0) {
         console.warn('Pànic RGPD amb avisos:', report.errors);
       }
@@ -68,7 +87,7 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
         <RotateCcw size={12} className="inline mr-1" aria-hidden="true" />
-        {label}
+        {buttonLabel}
       </button>
 
       {open && (
@@ -89,7 +108,9 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
               <div className="flex items-center gap-2">
                 <ShieldAlert size={18} className="text-red-600 shrink-0" aria-hidden="true" />
                 <h3 id="panic-title" className="font-extrabold text-sm text-red-800">
-                  Esborrar totes les dades locals
+                  {isGlobal
+                    ? 'Esborrar totes les dades locals del navegador'
+                    : 'Esborrar les meves dades d’alumne'}
                 </h3>
               </div>
               <button
@@ -107,23 +128,44 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                 <p id="panic-desc" className="font-semibold text-slate-700">
                   S’esborrarà de manera irreversible:
                 </p>
-                <ul className="space-y-1.5 text-slate-600 font-medium list-disc pl-5">
-                  <li>La base de dades local (IndexedDB): accions, evidències i progrés.</li>
-                  <li>
-                    El <strong>localStorage</strong>: el codi o àlies d’alumne i les reflexions.
-                  </li>
-                  <li>
-                    El <strong>sessionStorage</strong>: inclosa la sessió docent oberta.
-                  </li>
-                  <li>
-                    Les possibles <strong>dades d’usuari en caché</strong>. La còpia offline de
-                    l’aplicació (Service Worker) es conserva perquè puguis continuar treballant
-                    sense xarxa.
-                  </li>
-                </ul>
+                {isGlobal ? (
+                  <>
+                    <ul className="space-y-1.5 text-slate-600 font-medium list-disc pl-5">
+                      <li>Tota la base de dades local (IndexedDB): accions i evidències de tots els codis.</li>
+                      <li>El <strong>localStorage</strong>: perfils d’alumne, reflexions, casos personalitzats del docent i el mapa àlies↔NIA.</li>
+                      <li>El <strong>sessionStorage</strong>: inclosa la sessió docent oberta.</li>
+                      <li>
+                        Les possibles <strong>dades d’usuari en caché</strong>. La còpia offline de
+                        l’aplicació es conserva perquè puguis continuar treballant sense xarxa.
+                      </li>
+                    </ul>
+                    <p className="text-[11px] font-semibold text-amber-800">
+                      En equips compartits es recomana un perfil de navegador per alumne; aquest
+                      esborrat total és només per al docent.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <ul className="space-y-1.5 text-slate-600 font-medium list-disc pl-5">
+                      <li>
+                        Les accions i evidències del codi d’alumne actiu{' '}
+                        <strong>{studentId || '—'}</strong> (IndexedDB).
+                      </li>
+                      <li>La seva reflexió metacognitiva, els seus intents i el seu perfil d’alumne.</li>
+                    </ul>
+                    <p className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900">
+                      <strong>No s’esborra:</strong> els casos personalitzats del docent, el mapa
+                      àlies↔NIA, les dades d’altres alumnes ni la còpia offline de l’aplicació
+                      {' '}(Service Worker), que es conserva per continuar treballant sense xarxa.
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      En equips compartits es recomana un perfil de navegador per alumne; el docent
+                      pot fer l’esborrat total des del seu panell.
+                    </p>
+                  </>
+                )}
                 <p className="text-[11px] text-slate-500">
-                  Aquesta acció no es pot desfer: el simulador es reiniciarà sense dades i et
-                  tornarà a demanar el codi d’alumne.
+                  Aquesta acció no es pot desfer: el simulador et tornarà a demanar el codi d’alumne.
                 </p>
 
                 <div className="flex justify-end gap-2 pt-2">
@@ -197,7 +239,11 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                     className="px-3 py-1.5 rounded bg-red-600 hover:bg-red-700 disabled:bg-slate-300 disabled:text-slate-500 text-white font-bold flex items-center gap-1.5"
                   >
                     <Trash2 size={12} aria-hidden="true" />
-                    {working ? 'Esborrant…' : 'Esborrar tot ara'}
+                    {working
+                      ? 'Esborrant…'
+                      : isGlobal
+                        ? `Esborrar tot (${simulatorConfig.shortName})`
+                        : 'Esborrar les meves dades'}
                   </button>
                 </div>
               </div>

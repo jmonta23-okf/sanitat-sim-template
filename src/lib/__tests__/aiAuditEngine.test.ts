@@ -28,13 +28,13 @@ describe('cas d’exemple genèric', () => {
       expect(s.explanation.length).toBeGreaterThan(10);
     }
     expect(sample.references.length).toBeGreaterThanOrEqual(1);
-    for (const ref of sample.references) expect(ref.url.startsWith('https://')).toBe(true);
+    for (const ref of sample.references) expect(ref.url?.startsWith('https://')).toBe(true);
     expect(sample.scenario.length).toBeGreaterThan(20);
     expect(sample.explanation.length).toBeGreaterThan(20);
   });
 
   it('les fonts són oficials i hi ha com a mínim un error crític marcat', () => {
-    expect(sample.references.every((r) => r.id.length > 0 && r.url.startsWith('https://'))).toBe(
+    expect(sample.references.every((r) => r.id.length > 0 && (r.url ?? '').startsWith('https://'))).toBe(
       true
     );
     expect(sample.references.every((r) => r.title.length > 5)).toBe(true);

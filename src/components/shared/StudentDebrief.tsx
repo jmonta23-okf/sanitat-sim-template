@@ -1,6 +1,6 @@
 /**
  * StudentDebrief.tsx — resum real d'evidències de l'alumne, reflexió
- * metacognitiva i exportació anonimitzada (JSON v1).
+ * metacognitiva i exportació pseudonimitzada (JSON v1: només codi/àlies).
  */
 
 import { useEffect, useMemo, useState, type FC } from 'react';
@@ -92,7 +92,7 @@ export const StudentDebrief: FC = () => {
       JSON.stringify(payload, null, 2),
       'application/json'
     );
-    setExported(`Exportat ${payload.logs.length} registres anonimitzats (només codi ${payload.studentId}).`);
+    setExported(`Exportat ${payload.logs.length} registres pseudonimitzats (només codi/àlies ${payload.studentId}).`);
   };
 
   return (
@@ -212,7 +212,7 @@ export const StudentDebrief: FC = () => {
             className="flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800"
           >
             <Download size={13} aria-hidden="true" />
-            Exporta el JSON anonimitzat
+            Exporta el JSON pseudonimitzat (codi/àlies)
           </button>
           {exported && (
             <p role="status" className="text-[11px] font-semibold text-emerald-700">

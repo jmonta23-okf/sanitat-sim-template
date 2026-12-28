@@ -27,6 +27,18 @@ const CATEGORY_IDS = AI_ERROR_CATEGORIES.map((c) => c.id) as [AiErrorCategory, .
 
 const ReferenceIdsSchema = z.array(z.string().min(2).max(60)).min(1).max(6);
 
+/** Font pròpia aportada pel docent dins d'un cas importat. */
+const CustomSourceSchema = z.object({
+  label: z.string().min(2).max(120),
+  organism: z.string().min(2).max(120),
+  citation: z.string().min(2).max(240),
+  url: z
+    .string()
+    .max(300)
+    .refine((u) => u.startsWith('https://'), { message: 'La URL ha de començar per https://' })
+    .optional(),
+});
+
 const CustomStatementSchema = z.object({
   text: z.string().min(5).max(500),
   isFalse: z.boolean(),
@@ -44,7 +56,10 @@ const CustomAiAuditInputSchema = z
     category: z.enum(CATEGORY_IDS),
     statements: z.array(CustomStatementSchema).length(4),
     explanation: z.string().min(20).max(900),
-    referenceIds: ReferenceIdsSchema,
+    /** Referències del simulador per id (opcional si s'aporten `sources` pròpies). */
+    referenceIds: ReferenceIdsSchema.optional(),
+    /** Fonts pròpies completes: { label, organism, citation, url? }. */
+    sources: z.array(CustomSourceSchema).min(1).max(6).optional(),
   })
   .refine(
     (c) => {
@@ -52,7 +67,10 @@ const CustomAiAuditInputSchema = z
       return falseCount >= 1 && falseCount <= 2;
     },
     { message: 'Cal que hi hagi 1 o 2 afirmacions falses entre les 4.' }
-  );
+  )
+  .refine((c) => (c.referenceIds?.length ?? 0) + (c.sources?.length ?? 0) >= 1, {
+    message: 'Cal almenys una referència (`referenceIds`) o una font pròpia (`sources`).',
+  });
 
 export const CustomCasesFileSchema = z.object({
   okf_version: z.string().optional(),
@@ -72,13 +90,25 @@ const issueToText = (issue: { path: ReadonlyArray<PropertyKey>; message: string 
   return `${camp}: ${issue.message}`;
 };
 
-function resolveReferences(ids: readonly string[]): {
+function resolveReferences(
+  ids: readonly string[] = [],
+  sources: readonly { label: string; organism: string; citation: string; url?: string }[] = [],
+  caseId = 'cas'
+): {
   references: OfficialReference[];
   missing: string[];
 } {
   const references = getReferences(ids);
   const missing = ids.filter((id) => !references.some((r) => r.id === id));
-  return { references, missing };
+  const ownRefs: OfficialReference[] = sources.map((src, i) => ({
+    id: `own-${caseId}-${i + 1}`,
+    title: src.label,
+    publisher: src.organism,
+    year: '',
+    ...(src.url ? { url: src.url } : {}),
+    note: src.citation,
+  }));
+  return { references: [...references, ...ownRefs], missing };
 }
 
 function buildProvenance(references: readonly OfficialReference[], todayIso: string): OkfProvenance {
@@ -106,7 +136,13 @@ export function isValidHumanReview(review: unknown): review is HumanReview {
   );
 }
 
-function reviewedProvenance(
+/**
+ * Procedència d'un cas que viatja dins un `ClassroomPack` amb una revisió
+ * humana declarada: es marca com a `declared:` (estat 'declared-in-pack',
+ * «📄 Revisió declarada al fitxer»), NO com a `human:` local. Només el propi
+ * docent, des del seu navegador, pot atorgar `human:` («✓ Validat docent»).
+ */
+function declaredProvenance(
   references: readonly OfficialReference[],
   review: HumanReview
 ): OkfProvenance {
@@ -115,7 +151,11 @@ function reviewedProvenance(
   const at = review.at.slice(0, 10);
   return {
     generated: { by: IMPORT_PENDING_BY, at },
-    verified: { by: review.by, at, scope: 'revisió docent (paquet d’aula)' },
+    verified: {
+      by: `declared:${review.by}`,
+      at,
+      scope: 'revisió declarada al paquet d’aula (no verificada localment)',
+    },
     staleAfter: STALE_AFTER_COURSE_2026_27,
     sources: [...references],
   };
@@ -143,7 +183,7 @@ function buildCase(
     explanation: input.explanation,
     references: [...references],
     provenance: review
-      ? reviewedProvenance(references, review)
+      ? declaredProvenance(references, review)
       : buildProvenance(references, todayIso),
   };
 }
@@ -209,7 +249,11 @@ export function parseCustomCasesJson(
     }
     seen.add(item.id);
 
-    const { references, missing } = resolveReferences(item.referenceIds);
+    const { references, missing } = resolveReferences(
+      item.referenceIds ?? [],
+      item.sources ?? [],
+      item.id
+    );
     if (missing.length > 0) {
       errors.push(
         `id «${item.id}»: referència desconeguda (${missing.join(', ')}). Consulta els ids vàlids al PAQUET_LLM_CASOS.md.`
@@ -249,7 +293,8 @@ export interface ClassroomPackCase {
     explanation: string;
   }[];
   explanation: string;
-  referenceIds: string[];
+  referenceIds?: string[];
+  sources?: { label: string; organism: string; citation: string; url?: string }[];
   review?: HumanReview;
 }
 
@@ -303,6 +348,15 @@ export function buildClassroomPack(
         c.provenance.verified?.by.startsWith('human:') === true
           ? { by: c.provenance.verified.by, at: c.provenance.verified.at }
           : undefined;
+      const configRefs = c.references.filter((r) => !r.id.startsWith('own-'));
+      const ownSources = c.references
+        .filter((r) => r.id.startsWith('own-'))
+        .map((r) => ({
+          label: r.title,
+          organism: r.publisher,
+          citation: r.note ?? r.title,
+          ...(r.url ? { url: r.url } : {}),
+        }));
       return {
         kind: 'ai-audit' as const,
         id: c.id,
@@ -317,7 +371,8 @@ export function buildClassroomPack(
           explanation: st.explanation,
         })),
         explanation: c.explanation,
-        referenceIds: c.references.map((r) => r.id),
+        ...(configRefs.length > 0 ? { referenceIds: configRefs.map((r) => r.id) } : {}),
+        ...(ownSources.length > 0 ? { sources: ownSources } : {}),
         ...(review ? { review } : {}),
       };
     }),
@@ -426,7 +481,11 @@ export function parseClassroomPackJson(
     }
     seen.add(item.id);
 
-    const { references, missing } = resolveReferences(item.referenceIds);
+    const { references, missing } = resolveReferences(
+      item.referenceIds ?? [],
+      item.sources ?? [],
+      item.id
+    );
     if (missing.length > 0) {
       errors.push(`id «${item.id}»: referència desconeguda (${missing.join(', ')}).`);
       return;

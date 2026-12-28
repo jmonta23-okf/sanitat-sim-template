@@ -171,9 +171,24 @@ describe('buildAggregatedCsv', () => {
     expect(csv).toContain('Alumnes;1');
     expect(csv).toContain('Modul;Intents;Errors;Precisio_%;Temps_mitja_s');
     expect(csv).toContain('demo;1;0;100,0;1,5');
-    expect(csv).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
-    expect(csv).toContain('A01;—;;1;0;0;M’ha costat la segona part;1,5');
+    expect(csv).toContain('Codi;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(csv).not.toContain('NIA');
+    expect(csv).toContain('A01;;1;0;0;M’ha costat la segona part;1,5');
     expect(csv.split('\r\n').length).toBeGreaterThan(5);
+  });
+
+  it('amb includeNia=true afegeix la columna NIA (dada identificativa, opt-in)', () => {
+    const payload = createExportPayload({
+      studentId: 'A01',
+      course: '1r curs',
+      logs: [baseLog({ durationMs: 1500 })],
+    });
+    const csv = buildAggregatedCsv([payload], new Date('2026-12-01T10:10:00.000Z'), {
+      niaByAlias: { A01: 'NIA-001' },
+      includeNia: true,
+    });
+    expect(csv).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(csv).toContain('A01;NIA-001;1r curs;1;0;0;;1,5');
   });
 
   it('deixa el temps mitjà buit si cap log no porta durationMs', () => {
@@ -190,7 +205,7 @@ describe('buildAggregatedCsv', () => {
     });
     const csv = buildAggregatedCsv([payload]);
     expect(csv).toContain('demo;1;0;100,0;');
-    expect(csv).toContain('A02;—;;1;0;0;;');
+    expect(csv).toContain('A02;;1;0;0;;');
   });
 });
 

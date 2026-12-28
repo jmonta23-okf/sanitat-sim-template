@@ -55,7 +55,7 @@ Una tasca està feta quan:
 
 - **No** `as any`, `@ts-ignore` ni `eslint-disable`. Si cal un tipus, es defineix.
 - Mai `window.confirm` per a accions destructives: diàleg accessible amb confirmació explícita (vegeu `PanicRgpdButton`).
-- L'exportació és `ExportPayloadV1Schema` (zod) amb **anonimització per defecte**; qualsevol canvi de camps ha d'actualitzar schema i tests.
+- L'exportació és `ExportPayloadV1Schema` (zod) amb **pseudonimització per defecte** (només codi/àlies); el CSV agregat surt **sense NIA** tret que el docent l'activi expressament. Qualsevol canvi de camps ha d'actualitzar schema i tests.
 - L'evidència i les insígnies són **motors purs** (`src/lib/evidence.ts`, `src/lib/badges.ts`) i s'alimenten només de `actionLogs` reals.
 - El Service Worker no és un fitxer manual: el genera `sanitatSimServiceWorker()` a `vite.config.ts` en `closeBundle`.
 - Tipografies del sistema (sense Google Fonts) i manifest amb icones `any` i `maskable`; cap petició externa.
@@ -64,6 +64,10 @@ Una tasca està feta quan:
 - Els registres d'activitat passen per `logAction()` amb `eventType`, `caseId`, `isRetry` i `startedAt`; la precisió i els errors només es calculen sobre `graded_attempt`.
 - Les insígnies exigeixen `caseId` diferents; les Línies Vermelles i els intents es desen a `attemptStore` (persistents entre pestanyes i recàrregues).
 - El Pànic RGPD **no** esborra les cachés de l'app-shell del Service Worker (`<prefix>-*`): l'app ha de continuar funcionant offline.
+- **Pànic alumne vs global:** `executeStudentPanic(studentId)` esborra només les dades del codi actiu (mai els casos del docent, el mapa àlies↔NIA ni altres alumnes); `executePanicRgpd()` (esborrat total) només s'ofereix dins del panell docent.
+- **No fiar de `human:` extern:** les revisions d'un `ClassroomPack` es marquen `declared:` (`declared-in-pack`); només `reviewCustomCase` local atorga `human:` («✓ Validat docent»).
+- **Service Worker:** precachejar `'/'` i mai `'/index.html'` (Cloudflare el redirigeix); el fallback de navegació refà les respostes `redirected`.
+- **`modules[]` i `curriculumFramework`:** avui `curriculumFramework` només canvia les etiquetes del peu/docs; la navegació dinàmica des de `modules[]` arriba al Sprint B.
 
 ## Mapa ràpid
 

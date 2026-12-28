@@ -112,7 +112,7 @@ describe('configIntegrity: invariants estructurals de simulatorConfig', () => {
     for (const ref of simulatorConfig.sampleReferences) {
       expect(ref.id.length).toBeGreaterThan(0);
       expect(ref.title.length).toBeGreaterThan(5);
-      expect(ref.url.startsWith('https://')).toBe(true);
+      expect(ref.url?.startsWith('https://')).toBe(true);
     }
   });
 
@@ -124,6 +124,24 @@ describe('configIntegrity: invariants estructurals de simulatorConfig', () => {
       expect(labels.outcome.length).toBeGreaterThan(0);
       expect(labels.criteria.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('configIntegrity: UI visible de l’alumne sense sigles internes', () => {
+  const footer = readFileSync(join(ROOT, 'src/components/shared/LicenseFooter.tsx'), 'utf8');
+  const debrief = readFileSync(join(ROOT, 'src/components/shared/StudentDebrief.tsx'), 'utf8');
+
+  it('el peu visible no mostra OIA, MIAE ni OKF (ho deixa per a NOTICE/docs/modal)', () => {
+    expect(footer).not.toContain('OIA-');
+    expect(footer).not.toContain('MIAE');
+    expect(footer).not.toContain('OKF');
+    expect(footer).toContain('suport d’IA sota supervisió humana');
+    expect(footer).toContain('no incorpora cap sistema d’IA en temps d’execució');
+  });
+
+  it('la UI d’exportació parla de pseudonimització (codi/àlies), no d’anonimat', () => {
+    expect(debrief.toLowerCase()).toContain('pseudonimitzat');
+    expect(debrief.toLowerCase()).not.toContain('anonimitzat');
   });
 });
 

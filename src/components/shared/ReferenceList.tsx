@@ -23,15 +23,19 @@ export const ReferenceList: FC<ReferenceListProps> = ({
       <ul className="mt-2 space-y-2">
         {references.map((ref) => (
           <li key={ref.id} className="text-xs leading-relaxed text-slate-600">
-            <a
-              href={ref.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-            >
-              {ref.title}
-              <ExternalLink size={11} aria-hidden="true" />
-            </a>
+            {ref.url ? (
+              <a
+                href={ref.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
+              >
+                {ref.title}
+                <ExternalLink size={11} aria-hidden="true" />
+              </a>
+            ) : (
+              <span className="font-semibold text-slate-700">{ref.title}</span>
+            )}
             <span className="text-slate-400">
               {' '}
               · {ref.publisher} {ref.year}

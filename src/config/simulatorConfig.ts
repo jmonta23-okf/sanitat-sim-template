@@ -44,7 +44,8 @@ export interface OfficialReference {
   title: string;
   publisher: string;
   year: string;
-  url: string;
+  /** URL oficial (https). Pot quedar buida en fonts pròpies importades pel docent. */
+  url?: string;
   note?: string;
 }
 
@@ -80,7 +81,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: 'sanitat-sim-template',
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.2.0',
+  version: '1.2.1',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -206,7 +207,7 @@ export function validateSimulatorConfig(cfg: SimulatorConfig): string[] {
   if (cfg.sampleReferences.length === 0) errors.push('sampleReferences: buit');
   for (const ref of cfg.sampleReferences) {
     if (!ref.id || !ref.title) errors.push('sampleReferences: id o títol buit');
-    if (!ref.url.startsWith('https://')) errors.push(`sampleReferences:${ref.id}: cal https://`);
+    if (!ref.url || !ref.url.startsWith('https://')) errors.push(`sampleReferences:${ref.id}: cal https://`);
   }
   return errors;
 }

@@ -4,7 +4,7 @@
  * · `ExportPayloadV1Schema` és el format actual (schemaVersion: 1).
  * · L'exportació és ANONIMITZADA PER DEFECTE: només hi viatja `studentId`
  *   (codi/àlies) i la reflexió; el camp `studentAlias` només s'inclou si
- *   algú desactiva expressament l'anonimització.
+ *   algú desactiva expressament la pseudonimització (i afegeix l'àlies).
  * · Tot és pur (sense IndexedDB) per poder-ho testar amb vitest.
  */
 
@@ -48,7 +48,7 @@ export const ExportPayloadV1Schema = z.object({
   course: z.string().max(40).optional(),
   /** Nom o àlies escrit per l'alumne: només quan `anonymized` és false. */
   studentAlias: z.string().min(1).max(120).optional(),
-  /** Per defecte true: si no s'informa, es considera anonimitzat. */
+  /** Per defecte true: si no s'informa, es considera pseudonimitzat (només codi/àlies). */
   anonymized: z.boolean().default(true),
   reflection: z
     .string()
@@ -85,7 +85,7 @@ export interface CreateExportParams {
   simulator?: { id: string; version: string };
 }
 
-/** Construeix i valida un ExportPayloadV1 (anonimització per defecte). */
+/** Construeix i valida un ExportPayloadV1 (pseudonimització per defecte: només codi/àlies). */
 export function createExportPayload(params: CreateExportParams): ExportPayloadV1 {
   const anonymized = params.anonymized ?? true;
   const reflection = (params.reflection ?? '').trim();
@@ -211,16 +211,22 @@ export function csvCell(value: string): string {
 }
 
 export interface AggregatedCsvOptions {
-  /** Mapa local docent àlies (majúscules) → NIA (columna NIA del CSV). */
+  /** Mapa local docent àlies (majúscules) → NIA. Només s'usa si `includeNia`. */
   niaByAlias?: Readonly<Record<string, string>>;
+  /**
+   * Per defecte false: el CSV surt SENSE columna NIA (dada pseudonimitzada).
+   * Amb `includeNia: true` s'afegeix la columna NIA (dada personal identificativa).
+   */
+  includeNia?: boolean;
 }
 
 /**
  * Resum agregat de classe en CSV: BOM UTF-8, separador `;` i coma decimal.
  * · La precisió i els errors només compten els intents avaluables
  *   (`graded_attempt`); els esdeveniments de sistema no alteren el percentatge.
- * · Inclou la columna `NIA` resolta amb el mapa local àlies↔NIA del docent
- *   (si no hi ha correspondència, `—`).
+ * · Per defecte SENSE columna NIA (dada pseudonimitzada). Amb
+ *   `options.includeNia: true` afegeix la columna `NIA` resolta amb el mapa
+ *   local àlies↔NIA del docent (o `—`): és dada personal identificativa.
  * · Totes les cel·les passen per `csvCell` (neutralitza fórmules CSV).
  */
 export function buildAggregatedCsv(
@@ -231,6 +237,7 @@ export function buildAggregatedCsv(
   const lines: string[] = [];
   const moduleIds = [...new Set(payloads.flatMap((p) => p.logs.map((l) => l.moduleId)))].sort();
   const niaByAlias = options.niaByAlias ?? {};
+  const includeNia = options.includeNia === true;
 
   lines.push(`${simulatorConfig.name} · Resum agregat de classe`);
   lines.push(['Exportat', exportedAt.toISOString()].join(';'));
@@ -255,24 +262,25 @@ export function buildAggregatedCsv(
 
   lines.push('');
   lines.push(
-    ['Codi', 'NIA', 'Curs', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s'].join(';')
+    (includeNia
+      ? ['Codi', 'NIA', 'Curs', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
+      : ['Codi', 'Curs', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
+    ).join(';')
   );
   for (const p of payloads) {
     const stats = summarizeAttempts(p.logs);
     const mean = meanDurationMs(gradableLogs(p.logs));
-    const nia = niaByAlias[p.studentId.trim().toUpperCase()] ?? '—';
-    lines.push(
-      [
-        csvCell(p.studentId),
-        csvCell(nia),
-        csvCell(p.course ?? ''),
-        String(stats.gradedAttempts),
-        String(stats.gradedErrors),
-        String(stats.retries),
-        csvCell((p.reflection ?? '').replace(/\s+/g, ' ')),
-        mean === null ? '' : formatDecimal(mean / 1000, 1),
-      ].join(';')
-    );
+    const cells = [
+      csvCell(p.studentId),
+      ...(includeNia ? [csvCell(niaByAlias[p.studentId.trim().toUpperCase()] ?? '—')] : []),
+      csvCell(p.course ?? ''),
+      String(stats.gradedAttempts),
+      String(stats.gradedErrors),
+      String(stats.retries),
+      csvCell((p.reflection ?? '').replace(/\s+/g, ' ')),
+      mean === null ? '' : formatDecimal(mean / 1000, 1),
+    ];
+    lines.push(cells.join(';'));
   }
 
   return `\uFEFF${lines.join('\r\n')}\r\n`;

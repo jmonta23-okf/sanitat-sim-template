@@ -75,7 +75,7 @@ export interface OfficialReference {
   title: string;
   publisher: string;
   year: string;
-  url: string;
+  url?: string;
   note?: string;
 }
 
@@ -205,7 +205,7 @@ export function validateSimulatorConfig(cfg: SimulatorConfig): string[] {
   }
   if (cfg.sampleReferences.length === 0) errors.push('sampleReferences');
   for (const ref of cfg.sampleReferences) {
-    if (!ref.id || !ref.title || !ref.url.startsWith('https://')) {
+    if (!ref.id || !ref.title || !ref.url || !ref.url.startsWith('https://')) {
       errors.push('sampleReferences:' + ref.id);
     }
   }
@@ -387,6 +387,38 @@ try {
   writeFileSync(join(tempDir, 'src', 'content', 'glossary.ts'), derivativeGlossary);
   writeFileSync(join(tempDir, 'src', 'content', 'cases.ts'), derivativeCases);
   writeFileSync(join(tempDir, 'src', 'content', 'documentation.ts'), derivativeDocumentation);
+
+  // El test legal del repo apunta a les cites concretes de la plantilla (RGPD/LOPDGDD);
+  // al derivat se substitueix per un test dels invariants del seu propi contingut.
+  const derivativeLegalTest = `import { describe, expect, it } from 'vitest';
+import { contentAiAuditCases } from '../../content/cases';
+import { contentReferences } from '../../content/references';
+import { trustStatus } from '../okfGovernance';
+
+describe('derivat tes-pilot · contingut propi', () => {
+  it('les referències són https i tenen títol', () => {
+    expect(contentReferences.length).toBeGreaterThan(0);
+    for (const ref of contentReferences) {
+      expect(ref.title.length).toBeGreaterThan(5);
+      expect(ref.url?.startsWith('https://')).toBe(true);
+    }
+  });
+
+  it('el cas del derivat és coherent i queda pendent de revisió', () => {
+    const sample = contentAiAuditCases[0];
+    expect(sample.statements).toHaveLength(4);
+    const falseCount = sample.statements.filter((s) => s.isFalse).length;
+    expect(falseCount).toBeGreaterThanOrEqual(1);
+    expect(falseCount).toBeLessThanOrEqual(2);
+    expect(sample.references.length).toBeGreaterThan(0);
+    expect(trustStatus(sample.provenance, '2027-01-15')).toBe('unverified');
+  });
+});
+`;
+  writeFileSync(
+    join(tempDir, 'src', 'lib', '__tests__', 'contentLegal.test.ts'),
+    derivativeLegalTest
+  );
 
   const npx = IS_WINDOWS ? 'npx.cmd' : 'npx';
   runStep('Typecheck (tsc -b)', npx, ['--no-install', 'tsc', '-b'], tempDir);

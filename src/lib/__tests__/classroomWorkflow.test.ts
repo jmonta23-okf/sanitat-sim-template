@@ -385,13 +385,18 @@ describe('6 · Pànic RGPD preserva l’offline i el CSV és segur', () => {
 
     const withNia = buildAggregatedCsv([payload], new Date('2026-12-01T10:10:00.000Z'), {
       niaByAlias: { A01: 'NIA-001' },
+      includeNia: true,
     });
     expect(withNia).toContain("'=1+1");
     expect(withNia).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
     expect(withNia).toContain("A01;NIA-001;1r curs;1;0;0;'=1+1;1,2");
 
-    const withoutNia = buildAggregatedCsv([payload], new Date('2026-12-01T10:10:00.000Z'));
-    expect(withoutNia).toContain('A01;—;1r curs;');
+    const withoutNia = buildAggregatedCsv([payload], new Date('2026-12-01T10:10:00.000Z'), {
+      niaByAlias: { A01: 'NIA-001' },
+    });
+    expect(withoutNia).not.toContain('NIA-001');
+    expect(withoutNia).toContain('Codi;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(withoutNia).toContain("A01;1r curs;1;0;0;'=1+1;1,2");
   });
 });
 
@@ -441,8 +446,11 @@ describe('circuit complet Docent ↔ Alumne (paquet d’aula)', () => {
     expect(loaded.pack.pendingCount).toBe(0);
     expect(loaded.pack.warnings).toEqual([]);
     const studentCase = loaded.pack.cases[0];
-    expect(trustStatus(studentCase.provenance, '2026-12-28')).toBe('human-reviewed');
-    expect(isHumanReviewed(studentCase.provenance)).toBe(true);
+    // El fitxer declara una revisió humana, però no s'ha pogut verificar localment:
+    expect(trustStatus(studentCase.provenance, '2026-12-28')).toBe('declared-in-pack');
+    expect(studentCase.provenance.verified?.by).toBe('declared:human:docent');
+    expect(isHumanReviewed(studentCase.provenance)).toBe(false);
+    expect(TRUST_LABELS['declared-in-pack']).toBe('📄 Revisió declarada al fitxer');
 
     // El cas apareix fusionat a la sessió de l'alumne
     const session = mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, [], loaded.pack.cases);
@@ -584,6 +592,7 @@ describe('circuit complet · Línia Vermella persistent, reintent i CSV final', 
     const aliasToNiaMap: Record<string, string> = { A07: 'NIA-777' };
     const csv = buildAggregatedCsv([imported.payload], new Date('2026-12-01T10:10:00.000Z'), {
       niaByAlias: aliasToNiaMap,
+      includeNia: true,
     });
     expect(csv).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
     expect(csv).toContain("A07;NIA-777;1r curs;2;1;1;'=CMD;1,2");

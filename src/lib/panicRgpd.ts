@@ -15,8 +15,10 @@
  * L'entorn es pot injectar (`PanicEnv`) per testar-ho amb mocks.
  */
 
-import { STORAGE_PREFIX } from '../config/simulatorConfig';
+import { STORAGE_PREFIX, simulatorConfig } from '../config/simulatorConfig';
+import { attemptStorageKey } from './attemptStore';
 import { db } from './db';
+import { reflectionKey } from './reflection';
 
 /** Prefix de les cachés de l'app-shell del Service Worker (no s'esborren mai). */
 export const APP_SHELL_CACHE_PREFIX = `${STORAGE_PREFIX}-`;
@@ -155,5 +157,68 @@ export async function executePanicRgpd(env: PanicEnv = defaultPanicEnv): Promise
     errors.push(`caches: ${(e as Error).message}`);
   }
 
+  return report;
+}
+
+
+// ─── Pànic de l'alumne actiu (equips compartits) ──────────────────────────────
+
+export interface StudentPanicEnv {
+  deleteStudentData: () => Promise<void>;
+  clearStudentLocal: () => void;
+}
+
+export interface StudentPanicReport {
+  indexedDb: boolean;
+  localStorage: boolean;
+  errors: string[];
+}
+
+/**
+ * Entorn real del Pànic de l'alumne: esborra NOMÉS les dades de l'alumne
+ * actiu (les seves accions a `actionLogs`, la seva reflexió, els seus intents
+ * i el seu perfil). NO toca els casos personalitzats del docent, ni el mapa
+ * àlies↔NIA, ni les dades d'altres alumnes, ni la caché offline de l'app.
+ */
+export function defaultStudentPanicEnv(studentId: string): StudentPanicEnv {
+  const id = studentId.trim().toUpperCase();
+  return {
+    deleteStudentData: async () => {
+      if (!id) return;
+      await db.actionLogs.where('studentId').equals(id).delete();
+    },
+    clearStudentLocal: () => {
+      const ls = globalThis.localStorage;
+      if (!ls) return;
+      if (id) {
+        ls.removeItem(reflectionKey(id));
+        ls.removeItem(attemptStorageKey(id));
+      }
+      // Perfil d'alumne actiu (els casos del docent i el mapa NIA viuen en altres claus).
+      ls.removeItem(`${STORAGE_PREFIX}-auth`);
+      ls.removeItem(`${STORAGE_PREFIX}:classroom-pack:${simulatorConfig.id}`);
+    },
+  };
+}
+
+/** Executa el Pànic de l'alumne actiu (idempotent i tolerant a errors). */
+export async function executeStudentPanic(
+  studentId: string,
+  env: StudentPanicEnv = defaultStudentPanicEnv(studentId)
+): Promise<StudentPanicReport> {
+  const errors: string[] = [];
+  const report: StudentPanicReport = { indexedDb: false, localStorage: false, errors };
+  try {
+    await env.deleteStudentData();
+    report.indexedDb = true;
+  } catch (e) {
+    errors.push(`IndexedDB (alumne): ${(e as Error).message}`);
+  }
+  try {
+    env.clearStudentLocal();
+    report.localStorage = true;
+  } catch (e) {
+    errors.push(`localStorage (alumne): ${(e as Error).message}`);
+  }
   return report;
 }

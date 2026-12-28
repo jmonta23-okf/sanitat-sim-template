@@ -60,9 +60,9 @@ tags: [simulador, formacio-professional, sanitari, okf]
 
 ## Dades i privadesa
 
-- Dades 100 % locals (IndexedDB); exportació anonimitzada per defecte (`schemaVersion: 1`).
+- Dades 100 % locals (IndexedDB); exportació pseudonimitzada per defecte (`schemaVersion: 1`).
 - Cap IA en temps d'execució; ús d'IA només com a suport de desenvolupament (vegeu `NOTICE.md`).
-- Pànic RGPD en 2 passos (escriure `ESBORRAR`).
+- Pànic RGPD en 2 passos (escriure `ESBORRAR`): l’alumne esborra només les seves dades; l’esborrat total del navegador és exclusiu del docent. Sempre es preserva la caché offline.
 
 ## Avaluació
 
@@ -70,9 +70,10 @@ tags: [simulador, formacio-professional, sanitari, okf]
 
 ## Governança OKF v0.3 (trust/freshness)
 
-- `verified.by` només pot començar per `human:` si una persona ha revisat el node. La verificació
-  automàtica es marca `process:template-init`; els cases importats pel docent **no** porten
-  `verified` (queden `unverified` → «⏳ Pendent de revisió docent») fins que una persona els revisi.
+- `verified.by` només pot començar per `human:` si una persona ha revisat el node localment. La
+  verificació automàtica determinista es marca `process:template-init`; el cas d'exemple i els casos
+  importats pel docent **no** porten `verified` (queden `unverified` → «⏳ Pendent de revisió
+  docent»). Les revisions declarades dins un `ClassroomPack` es marquen `declared:` (`declared-in-pack`).
   `machine-confirmed` només s'usa quan hi ha hagut una comprovació determinista real.
 - `stale_after` fixa la data de caducitat (p. ex. `2027-06-30`, curs 2026-2027): passada aquesta
   data, l'estat de confiança passa a `stale` i cal revisar el contingut.

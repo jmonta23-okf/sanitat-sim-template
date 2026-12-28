@@ -72,13 +72,17 @@ No cal saber programar.
 | `statements` | llista | **Exactament 4** afirmacions; **1 o 2** amb `isFalse: true` |
 | `statements[].critical` | booleà | Opcional: `true` si deixar-la passar és Línia Vermella |
 | `explanation` | text | 20–900 caràcters |
-| `referenceIds` | llista | 1–6 ids de `sampleReferences` |
+| `referenceIds` | llista | 1–6 ids de `sampleReferences` (opcional si s'aporten `sources`) |
+| `sources` | llista | 1–6 **fonts pròpies** completes: `{ label, organism, citation, url? }` (URL amb `https://`) |
 
 **Categories d’error:** `seguretat` (Seguretat / Línia Vermella) · `normativa` (Normativa / cita
 falsa) · `intrusisme` (Intrusisme professional) · `concepte` (Concepte desactualitzat).
 
 > **Procedència:** no cal escriure cap camp `provenance`/`verified`; si ho fas, el simulador
-> l’ignora i força sempre `process:teacher-import-pending` (mai `human:`).
+> l’ignora: el cas queda **pendent de revisió docent** (`unverified`, sense `verified`). Només el
+> propi docent, des del seu navegador («He revisat aquest cas»), atorga `human:` («✓ Validat
+> docent»). Les revisions que arriben dins un `ClassroomPack` es mostren com a
+> **«📄 Revisió declarada al fitxer»** (`declared-in-pack`), no verificades localment.
 
 ---
 
@@ -104,15 +108,18 @@ Genera UN cas nou en JSON vàlid per a un simulador de pensament crític amb aqu
 1. **Generar/importar el fitxer de casos.** Copia el JSON al panell docent → **Casos personalitzats**
    → **Valida i importa** (o puja el `.json`). Si hi ha errors, el simulador indica el camp exacte.
    Tot cas importat queda **«⏳ Pendent de revisió docent»** (encara que el JSON intenti dir `human:`).
-2. **Revisar.** Al mateix bloc, clica **«He revisat aquest cas»** (pots indicar les teves inicials o
-   el teu identificador; per defecte `docent`). El xip passa a **«✓ Validat docent»**. Si re-importes
-   o edites el cas, torna automàticament a pendent.
+2. **Revisar.** Desplega el cas per veure l’escenari, totes les afirmacions (amb quines són falses i
+   les explicacions) i les fonts; el botó **«He revisat aquest cas»** és dins del detall (pots
+   indicar les teves inicials o el teu identificador; per defecte `docent`). El xip passa a
+   **«✓ Validat docent»**. Si re-importes o edites el cas, torna automàticament a pendent.
 3. **Exportar el paquet d'aula i compartir-lo.** Botó **«Exportar paquet d'aula (.json)»** (tots els
    casos o només els revisats; si n'hi ha de pendents, t'avisa i al paquet hi consten com a
    pendents). Comparteix el `.json` amb l'alumnat per **Moodle o Classroom**: a la pantalla
    d'activitats, l'alumne clica **«Carregar paquet de l'aula (.json)»** (sense PIN docent), el paquet
    es desa al seu navegador i els casos apareixen a la seva llista amb l'etiqueta del paquet i
-   l'estat **«Validat docent»** o **«Pendent de revisió»**.
+   l'estat **«📄 Revisió declarada al fitxer»** (si el paquet porta revisió) o **«⏳ Pendent de
+   revisió docent»** (mai «Validat docent» a l'alumne: la validació local només és del docent al
+   seu navegador).
 
 > Els casos personalitzats es desen **només al navegador** (localStorage): no surten a cap servidor.
 > Per esborrar-los: botó **«Esborra els casos personalitzats»** (docent) o **«Neteja el paquet

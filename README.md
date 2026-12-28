@@ -4,9 +4,11 @@
 
 **Repositori:** <https://github.com/jmonta23-okf/sanitat-sim-template> · **Issues:** <https://github.com/jmonta23-okf/sanitat-sim-template/issues>
 
-Aquesta plantilla **no és un simulador acabat**: és un **punt de partida** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) amb una **pàgina d'exemple**, un **motor genèric «Audita la IA»** i importador local de casos. El codi de la capa comuna és reutilitzable; **els continguts són d'exemple i s'han de substituir** pels del cicle.
+Aquesta plantilla **no és un simulador acabat**: és un **punt de partida** (sessió i rols, pànic RGPD, exportació zod pseudonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) amb una **pàgina d'exemple**, un **motor genèric «Audita la IA»** i importador local de casos. El codi de la capa comuna és reutilitzable; **els continguts són d'exemple i s'han de substituir** pels del cicle.
 
-La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`).
+La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`). Avui aquest camp **personalitza el marc curricular mostrat al peu i a la documentació** (etiquetes de `curriculumLabels()`); la resta de la capa comuna és agnòstica.
+
+> **Honestedat de l'estat actual (v1.2.1):** la navegació i les rutes de la plantilla encara són les fixes de la capa comuna (`demo`, `audit-ai`, `teacher`); `modules[]` ja descriu les àrees (id, etiqueta, descripció, ruta, rols, `raTags`) però la generació dinàmica de mòduls i rutes a partir d'aquest array arriba al **Sprint B**. Igualment, `curriculumFramework` avui només canvia les etiquetes mostrades.
 
 ### Dos perfils, dues feines
 
@@ -41,11 +43,11 @@ La configuració viu a `simulatorConfig.ts` i els continguts a `src/content/` (`
 | `dataReferenceDate` | Data de revisió de dades (`YYYY-MM-DD`) |
 | `repoUrl`, `demoUrl` | URL del repositori i de la demo publicada |
 | `okfNodeId` | Node OKF del simulador (p. ex. `<CICLE>-SIM-01`) |
-| `modules[]` | Àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags` |
+| `modules[]` | Metadades de les àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags` (al Sprint B governaran dinàmicament rutes i navegació; avui les vistes de la capa comuna són fixes) |
 | `glossaryTerms[]` | Es carrega de `src/content/glossary.ts` (termes amb definició i equivalents opcionals) |
 | `sampleReferences[]` | Es carrega de `src/content/references.ts` (fonts oficials amb URL https) |
 | `defaultTeacherPinFallback` | PIN docent per defecte (`'1234'`; es pot sobreescriure amb `VITE_TEACHER_PIN`) |
-| `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); les etiquetes surten de `curriculumLabels()` |
+| `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); avui personalitza les etiquetes del peu i la documentació via `curriculumLabels()` |
 
 També actualitza `public/manifest.json`, `index.html` (títol i descripció) i el camp `name` de `wrangler.jsonc`.
 
@@ -131,7 +133,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 | Glossari i Anki | `src/lib/glossaryAnki.ts` (`<id>-glossari-anki.tsv`), flashcards al `DocumentationModal` |
 | Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
 | Panell docent | `src/modules/teacher/TeacherDashboard.tsx` (importació múltiple `.json`/`.csv`, zod, dedupe, KPIs, Recharts, `<details>` de reflexions, mapa àlies↔NIA, CSV agregat) |
-| Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export anonimitzat) |
+| Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export pseudonimitzat amb codi/àlies) |
 | Shared | `DocumentationModal.tsx` (4 pestanyes configurables + glossari cercable NFD), `ReferenceList.tsx`, `PwaNotice.tsx`, `src/hooks/useDialogA11y.ts` |
 | PWA | `sanitatSimServiceWorker()` a `vite.config.ts`, `public/manifest.json` (`lang: "ca"`, icones 192/512 `any` + `maskable`), `public/_headers` |
 | Exemple | `src/modules/demo/DemoActivity.tsx` (acció → Dexie → `StudentDebrief` → export → `TeacherDashboard`) |
@@ -140,7 +142,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 
 1. `npm run dev` i entra com a alumne amb el codi `A01`.
 2. A **Activitat d'exemple**, prem «Respon correctament», «Respon amb error» i «Marca el mòdul com a completat».
-3. Ves a **Resum i exportació**, escriu una reflexió i prem **Exporta el JSON anonimitzat**.
+3. Ves a **Resum i exportació**, escriu una reflexió i prem **Exporta el JSON pseudonimitzat (codi/àlies)**.
 4. Canvia de perfil → **Docent** → PIN `1234` → importa el JSON descarregat.
 5. Comprova els KPIs, la gràfica per mòdul, les reflexions i exporta el CSV agregat.
 
@@ -149,15 +151,15 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 ## Privadesa i RGPD
 
 - Totes les dades viuen al navegador (**IndexedDB**); res no s'envia a cap servidor.
-- **Pànic RGPD en 2 passos**: esborra IndexedDB, `localStorage`, `sessionStorage` i les cachés del Service Worker, amb confirmació escrivint `ESBORRAR`.
-- L'exportació és **anonimitzada per defecte** (només `studentId`/àlies) i admet una reflexió de fins a 1.000 caràcters.
+- **Pànic RGPD en 2 passos** (confirmació escrivint `ESBORRAR`): **alumne** → esborra només les dades del seu codi (accions, reflexió, intents, perfil), sense tocar els casos del docent, el mapa àlies↔NIA ni altres alumnes; **docent** → «Pànic RGPD · Esborrar tot el navegador» només dins el panell docent. En tots dos casos es **preserva la caché offline del Service Worker**.
+- L'exportació és **pseudonimitzada per defecte** (només `studentId`/àlies) i admet una reflexió de fins a 1.000 caràcters. El CSV agregat surt **sense columna NIA** per defecte; incloure-la és una opció expressa del docent (dada personal identificativa).
 - Els JSON/CSV de l'alumnat **no s'han de pujar a eines d'IA externes**.
 - Cap petició externa: sense Google Fonts (tipografies del sistema), sense analítica, sense CDN.
 - **MIAE v2.1:** Desenvolupament **Nivell 4** (cocreació humà-IA) · Ús d'alumnat **Nivell 0** (sense IA).
-- **OKF v0.3 (trust/freshness):** les referències i casos d'exemple porten procedència estructurada (`verified.by: process:template-init`, `staleAfter: 2027-06-30`) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent; els casos personalitzats queden com a `process:teacher-import-pending`.
+- **OKF v0.3 (trust/freshness):** les referències i el cas d'exemple porten procedència estructurada **sense `verified`** (`unverified` → «⏳ Pendent de revisió docent», `staleAfter: 2027-06-30`) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent local; els casos personalitzats queden pendents (`process:teacher-import-pending`); les revisions declarades dins un `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`), no verificades localment.
 - **Glossari:** commutador **Llista / Targetes (Flashcards)** amb «Encara no la sé» i exportació **Anki `.tsv`** (UTF-8 BOM).
 - **Avaluació fiable:** la precisió i els errors només compten intents avaluables; les insígnies exigeixen casos diferents i es bloquegen amb Línies Vermelles. Els casos importats queden «Pendent de revisió docent» fins que el docent titular els valida.
-- **Pànic RGPD:** esborra IndexedDB, `localStorage` i `sessionStorage`, però **preserva la còpia offline del Service Worker** perquè l'app continuï funcionant sense xarxa.
+- **Pànic RGPD:** l'alumne esborra les seves pròpies dades; el docent pot fer l'esborrat total del navegador des del seu panell. Sempre es **preserva la còpia offline del Service Worker** perquè l'app continuï funcionant sense xarxa.
 - **CSV segur:** neutralitza fórmules (`=`, `+`, `-`, `@`, tabulador) i inclou la columna **NIA** resolta des del mapa local àlies↔NIA (o `—`).
 
 ---
@@ -176,6 +178,6 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
 
-**Versió:** v1.2.0 (2026-12-28) — plantilla real (config vs `src/content/`), circuit docent complet (`ClassroomPack`), avaluació fiable, offline intacte, CSV segur i verificació de derivat al CI.
+**Versió:** v1.2.1 (2026-12-28) — Sprint A: rigor legal (RGPD art. 5.1.a/c/f i 6, LOPDGDD art. 5), SW amb precache `'/'`, revisió humana amb vista completa del cas, fonts pròpies, `declared-in-pack`, pseudonimització honesta, CSV sense NIA per defecte i Pànic alumne/docent separat.
 
 **Autor:** Josep Montañà Piqué

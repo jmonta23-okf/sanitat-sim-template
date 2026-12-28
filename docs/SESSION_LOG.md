@@ -136,3 +136,49 @@ credibilitat documental i blindar l’avaluació, l’offline i l’exportació 
 - `npm test` → 10 fitxers / 121 tests en verd.
 - `npm run build` → OK (`dist/` < 1 MB, `dist/sw.js` regenerat).
 - `npm run verify:derivative` → 100 % en verd (tsc + tests + build del derivat `tes-pilot`).
+
+
+---
+
+## Sessió 5 · 2026-12-28 · Sprint A (v1.2.1) — rigor legal, SW Cloudflare, revisió fiable, pseudonimització i pànic separat
+
+**Objectiu:** corregir les mancances crítiques de la plantilla abans del Sprint B (Playwright i mòduls dinàmics).
+
+### Què s’ha fet
+
+- **Cas d’exemple i cites** (`src/content/cases.ts`, `references.ts`): eliminada la cita falsa de
+  l’art. 11 LOPDGDD; el cas nou contrasta **RGPD art. 5.1.a, 5.1.c, 5.1.f i art. 6** amb
+  **LOPDGDD (LO 3/2018) art. 5** (*Deber de confidencialidad*, BOE-A-2018-16673#a5) i el RGPD amb la
+  URL i el títol literals del BOE (DOUE-L-2016-80807). Procedència honesta: `unverified`.
+- **Service Worker** (`src/lib/swSource.ts`, `vite.config.ts`): precache de `'/'` i mai
+  `'/index.html'`; el fallback de navegació fa servir `caches.match('/')` i refà les respostes amb
+  `redirected === true` (`new Response(...)`) per evitar ERR_FAILED darrere Cloudflare.
+- **Revisió humana real** (`TeacherDashboard`, `customCasesSchema.ts`, `TrustBadge.tsx`):
+  vista desplegable amb escenari, afirmacions, falses, explicacions i fonts; el botó «He revisat
+  aquest cas» és dins del detall. Fonts pròpies del docent (`sources: [{ label, organism, citation,
+  url? }]`) amb `referenceIds` opcional. Revisions d’un `ClassroomPack` extern → estat
+  **`declared-in-pack`** («📄 Revisió declarada al fitxer»), mai «Validat docent».
+- **Pseudonimització honesta**: substitució d’«anonimitzat» per «pseudonimitzat (codi/àlies)» a UI,
+  exportació i docs; el CSV agregat surt **sense NIA per defecte** i la columna NIA és opt-in
+  (dada personal identificativa).
+- **PIN docent**: avís vermell/ambre a `RoleSelectorModal` i `TeacherDashboard` si s’usa el PIN
+  d’exemple (`VITE_TEACHER_PIN` no definit).
+- **Pànic RGPD separat**: alumne → només les seves dades (`executeStudentPanic`); esborrat total del
+  navegador (`executePanicRgpd`) només dins el panell docent. Sempre es preserva la caché app-shell.
+- **UI sense sigles internes**: `LicenseFooter` en llenguatge clar («desenvolupat amb suport d’IA
+  sota supervisió humana» i «sense IA en execució»); les sigles OIA/MIAE/OKF queden a `NOTICE.md`,
+  `docs/` i el modal.
+- **Documentació**: `NOTICE.md` (Pànic, `unverified`, citació completa de les *Orientacions* 2026,
+  CC BY 4.0), `README.md`, `index.md` (v1.2.1), `docs/PAQUET_LLM_CASOS.md` i `AGENTS.md` alineats
+  amb el codi; honestedat sobre `modules[]` (Sprint B) i `curriculumFramework` (etiquetes).
+- **Tests nous**: `contentLegal.test.ts`, `serviceWorker.test.ts`, fonts pròpies i
+  `declared-in-pack` a `customCases.test.ts`, pànic alumne vs global a `panicRgpd.test.ts`, i
+  comprovació de UI sense sigles a `configIntegrity.test.ts`.
+
+### Verificacions
+
+- `npx tsc -b` → 0 errors.
+- `npm run lint` → 0 errors i 0 warnings.
+- `npm test` → 12 fitxers / 142 tests en verd.
+- `npm run build` → OK (`dist/` < 1 MB, `dist/sw.js` precacheja `'/'` i no `'/index.html'`).
+- Versió **1.2.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.

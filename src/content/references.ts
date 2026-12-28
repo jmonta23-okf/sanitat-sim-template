@@ -5,6 +5,10 @@
  * desenvolupador els substitueix pels del seu cicle sense tocar la resta
  * del codi. Els ids són els que es fan servir a `cases.ts` i als JSON
  * importats (`referenceIds`).
+ *
+ * Els títols i les URLs coincideixen literalment amb el BOE/DOUE:
+ *  · DOUE-L-2016-80807 (RGPD, DOUE L 119, 4.5.2016)
+ *  · BOE-A-2018-16673 (LOPDGDD, BOE núm. 294, 6.12.2018)
  */
 
 import type { OfficialReference } from '../config/simulatorConfig';
@@ -12,19 +16,20 @@ import type { OfficialReference } from '../config/simulatorConfig';
 export const contentReferences: readonly OfficialReference[] = [
   {
     id: 'rgpd',
-    title: 'Reglament (UE) 2016/679 (RGPD)',
-    publisher: 'Diari Oficial de la Unió Europea',
+    title:
+      'Reglamento (UE) 2016/679 del Parlamento Europeo y del Consejo, de 27 de abril de 2016, relativo a la protección de las personas físicas en lo que respecta al tratamiento de datos personales y a la libre circulación de estos datos y por el que se deroga la Directiva 95/46/CE (Reglamento general de protección de datos)',
+    publisher: 'Boletín Oficial del Estado (DOUE L 119, 4.5.2016)',
     year: '2016',
-    url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-    note: 'Art. 5: principis de licitud, minimització i seguretat de les dades.',
+    url: 'https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807',
+    note: 'Art. 5.1.a, 5.1.c i 5.1.f: licitud, minimització i integritat i confidencialitat; art. 6: licitud del tractament.',
   },
   {
     id: 'lopdgdd',
     title:
-      'Llei Orgànica 3/2018, de Protecció de Dades Personals i garantia dels drets digitals',
+      'Ley Orgánica 3/2018, de 5 de diciembre, de Protección de Datos Personales y garantía de los derechos digitales',
     publisher: 'Boletín Oficial del Estado',
     year: '2018',
-    url: 'https://www.boe.es/eli/es/lo/2018/12/05/3',
-    note: 'Art. 11: difusió de dades personals.',
+    url: 'https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a5',
+    note: 'Art. 5: Deber de confidencialidad.',
   },
 ];

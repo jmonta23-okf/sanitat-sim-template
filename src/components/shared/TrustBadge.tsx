@@ -15,6 +15,7 @@ interface TrustBadgeProps {
 
 const STYLES: Record<string, string> = {
   'human-reviewed': 'border-emerald-300 bg-emerald-50 text-emerald-800',
+  'declared-in-pack': 'border-sky-300 bg-sky-50 text-sky-800',
   'machine-confirmed': 'border-slate-300 bg-slate-100 text-slate-600',
   stale: 'border-amber-300 bg-amber-50 text-amber-800',
   unverified: 'border-amber-300 bg-amber-50 text-amber-800',

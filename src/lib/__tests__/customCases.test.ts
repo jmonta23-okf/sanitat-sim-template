@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { trustStatus } from '../okfGovernance';
 import { simulatorConfig } from '../../config/simulatorConfig';
 import { SAMPLE_AI_AUDIT_CASES } from '../aiAuditEngine';
-import { parseCustomCasesJson } from '../customCasesSchema';
+import { buildClassroomPack, parseClassroomPackJson, parseCustomCasesJson } from '../customCasesSchema';
 
 const REF_ID = simulatorConfig.sampleReferences[0].id;
 const BUILTIN_ID = SAMPLE_AI_AUDIT_CASES[0].id;
@@ -140,5 +140,81 @@ describe('parseCustomCasesJson · no es pot falsificar la revisió humana', () =
     expect(p.generated.by.startsWith('process:')).toBe(true);
     expect(p.staleAfter).toBe('2027-06-30');
     expect(trustStatus(p, TODAY)).toBe('unverified');
+  });
+});
+
+
+describe('fonts pròpies del docent (sources)', () => {
+  const ownCase = {
+    ...aiCase,
+    id: 'cas-fonts-propies-1',
+    referenceIds: undefined,
+    sources: [
+      {
+        label: 'Guia de protecció de dades del centre',
+        organism: 'Equip directiu',
+        citation: 'Protocol intern 2026, apartat 3.2',
+        url: 'https://example.org/protocol-dades',
+      },
+      { label: 'Norma interna', organism: 'Centre', citation: 'Circular 4/2026' },
+    ],
+  };
+
+  it('accepta un cas només amb fonts pròpies (sense referenceIds)', () => {
+    const res = parseCustomCasesJson(wrap([ownCase]), TODAY);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const refs = res.bundle.aiAuditCases[0].references;
+    expect(refs).toHaveLength(2);
+    expect(refs[0].title).toBe('Guia de protecció de dades del centre');
+    expect(refs[0].publisher).toBe('Equip directiu');
+    expect(refs[0].note).toBe('Protocol intern 2026, apartat 3.2');
+    expect(refs[0].url).toBe('https://example.org/protocol-dades');
+    expect(refs[1].url).toBeUndefined();
+    expect(trustStatus(res.bundle.aiAuditCases[0].provenance, TODAY)).toBe('unverified');
+  });
+
+  it('rebutja una font pròpia amb URL que no sigui https', () => {
+    const bad = {
+      ...ownCase,
+      sources: [{ ...ownCase.sources[0], url: 'http://example.org/insegur' }],
+    };
+    expect(parseCustomCasesJson(wrap([bad]), TODAY).ok).toBe(false);
+  });
+
+  it('rebutja un cas sense referenceIds ni sources', () => {
+    const empty = { ...ownCase, referenceIds: undefined, sources: undefined };
+    expect(parseCustomCasesJson(wrap([empty]), TODAY).ok).toBe(false);
+  });
+
+  it('les fonts pròpies viatgen al ClassroomPack i es declaren com a declared-in-pack', () => {
+    const res = parseCustomCasesJson(wrap([ownCase]), TODAY);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const pack = buildClassroomPack(res.bundle.aiAuditCases, {
+      title: 'Paquet fonts pròpies',
+      createdAt: '2026-12-28T10:00:00.000Z',
+    });
+    const packCase = pack.cases[0];
+    expect(packCase.referenceIds).toBeUndefined();
+    expect(packCase.sources).toHaveLength(2);
+    // El docent el revisa localment i l'exporta
+    const reviewed = {
+      ...res.bundle.aiAuditCases[0],
+      provenance: {
+        ...res.bundle.aiAuditCases[0].provenance,
+        verified: { by: 'human:docent', at: '2026-12-28', scope: 'revisió docent' },
+      },
+    };
+    const pack2 = buildClassroomPack([reviewed], {
+      title: 'Paquet fonts pròpies revisat',
+      createdAt: '2026-12-28T10:00:00.000Z',
+    });
+    const loaded = parseClassroomPackJson(JSON.stringify(pack2), TODAY);
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.pack.cases[0].references).toHaveLength(2);
+    expect(loaded.pack.cases[0].references[0].note).toBe('Protocol intern 2026, apartat 3.2');
+    expect(trustStatus(loaded.pack.cases[0].provenance, TODAY)).toBe('declared-in-pack');
   });
 });

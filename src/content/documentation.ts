@@ -25,7 +25,7 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
         bullets: [
           'Entra amb un codi o àlies d’alumne (A01, A02…), mai amb el nom real ni el DNI.',
           'Fes l’activitat del mòdul: cada acció queda registrada localment (IndexedDB).',
-          'Obre el resum, escriu la reflexió metacognitiva i exporta el JSON anonimitzat.',
+          'Obre el resum, escriu la reflexió metacognitiva i exporta el JSON pseudonimitzat (amb el codi/àlies).',
           'El docent importa els JSON/CSV al panell docent, que valida amb zod i deduplica.',
         ],
       },
@@ -39,7 +39,7 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
       {
         heading: 'Privadesa de les dades',
         paragraphs: [
-          'Tot es guarda al navegador: la base de dades local (IndexedDB), el perfil d’alumne i la reflexió. L’exportació és anonimitzada per defecte i només conté el codi/àlies.',
+          'Tot es guarda al navegador: la base de dades local (IndexedDB), el perfil d’alumne i la reflexió. L’exportació és pseudonimitzada per defecte (només codi/àlies); si el docent relaciona el codi amb un NIA, deixa de ser anònima i passa a ser dada personal identificativa.',
           'Si necessites esborrar-ho tot (ordinador compartit, fi de pràctica), fes servir el botó «Pànic RGPD»: demana escriure ESBORRAR i buida IndexedDB, localStorage i sessionStorage. La còpia offline de l’aplicació es conserva perquè puguis continuar treballant sense xarxa.',
         ],
       },
@@ -70,7 +70,7 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
         bullets: [
           'Les evidències surten dels registres reals de l’alumnat (intents, errors, durada i reintents).',
           'Les insígnies són formatives i orientatives: no substitueixen l’avaluació del docent.',
-          'El mapa àlies↔NIA és opcional, local del docent i no s’exporta mai amb els payloads; sí que es pot incloure al CSV agregat.',
+          'El mapa àlies↔NIA és opcional i local del docent; no s’exporta mai amb els payloads de l’alumnat. El CSV agregat surt SENSE columna NIA per defecte; si el docent l’activa expressament, el CSV passa a contenir dada personal identificativa.',
           'Els casos personalitzats importats queden pendents de revisió docent fins que el docent titular els valida.',
         ],
       },

@@ -13,7 +13,7 @@ miae_version: "2.1"
 # Bundle OKF · Sanitat-SIM Template
 
 Índex descriptiu del bundle de coneixement de la **plantilla** de simuladors sanitaris.
-Versió **v1.1.0** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
+Versió **v1.2.1** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
 (marc curricular configurable LOE/LOGSE, RGPD, exportació zod, panell docent, PWA) i un motor
 genèric «Audita la IA» amb un cas d’exemple.
 
@@ -37,8 +37,11 @@ genèric «Audita la IA» amb un cas d’exemple.
 
 ## Estat de confiança (OKF v0.3)
 
-- Les referències d’exemple i el cas d’«Audita la IA» porten `OkfProvenance` amb
-  `verified.by: process:template-init` (verificació automàtica) i `staleAfter: 2027-06-30`.
-- Només el prefix `human:` compta com a revisió docent. Els casos importats queden com a
-  `process:teacher-import-pending` fins que el docent titular els revisi.
+- Les referències d’exemple i el cas d’«Audita la IA» porten `OkfProvenance` **sense `verified`**
+  (`unverified` → «⏳ Pendent de revisió docent») i `staleAfter: 2027-06-30`.
+- Només el prefix `human:` compta com a revisió docent feta localment; els casos personalitzats
+  queden pendents (`process:teacher-import-pending`) i les revisions declarades dins un
+  `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`).
+- Sprint B (proper): navegació i rutes dinàmiques a partir de `modules[]`; avui `curriculumFramework`
+  només personalitza les etiquetes del peu i la documentació.
 - **MIAE v2.1:** Desenvolupament Nivell 4 (cocreació humà-IA) · Ús d’alumnat Nivell 0 (sense IA).

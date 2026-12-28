@@ -108,7 +108,9 @@ export default function App() {
               <UserCog size={12} aria-hidden="true" />
               Canviar de perfil
             </button>
-            <PanicRgpdButton className="flex items-center rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100" />
+            {!isTeacher && (
+              <PanicRgpdButton className="flex items-center rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100" />
+            )}
           </div>
         </div>
 

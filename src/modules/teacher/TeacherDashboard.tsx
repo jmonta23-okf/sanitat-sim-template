@@ -40,7 +40,10 @@ import {
 import { computeEvidence } from '../../lib/evidence';
 import { datedFilename, downloadText } from '../../lib/download';
 import { DataSensitivityWarning } from '../../components/rgpd/DataSensitivityWarning';
+import { PanicRgpdButton } from '../../components/rgpd/PanicRgpdButton';
+import { teacherPinUsesFallback } from '../../lib/teacherSession';
 import { TrustBadge } from '../../components/shared/TrustBadge';
+import { ReferenceList } from '../../components/shared/ReferenceList';
 import {
   addCustomCases,
   clearCustomCases,
@@ -83,6 +86,8 @@ export const TeacherDashboard: FC = () => {
   const [reviewer, setReviewer] = useState('');
   const [packTitle, setPackTitle] = useState(`${simulatorConfig.shortName} · paquet d’aula`);
   const [packReviewedOnly, setPackReviewedOnly] = useState(false);
+  const [includeNiaCsv, setIncludeNiaCsv] = useState(false);
+  const pinFallback = teacherPinUsesFallback();
 
   const loadAliasMap = useCallback(async () => {
     try {
@@ -173,7 +178,11 @@ export const TeacherDashboard: FC = () => {
     for (const row of aliasMap) niaByAlias[row.alias.trim().toUpperCase()] = row.nia;
     downloadText(
       datedFilename('resum_classe', 'csv'),
-      buildAggregatedCsv(payloads, new Date(), { niaByAlias }),
+      buildAggregatedCsv(
+        payloads,
+        new Date(),
+        includeNiaCsv ? { niaByAlias, includeNia: true } : {}
+      ),
       'text/csv;charset=utf-8'
     );
   };
@@ -328,6 +337,16 @@ export const TeacherDashboard: FC = () => {
 
   return (
     <section className="space-y-4" data-teacher-dashboard>
+      {pinFallback && (
+        <div
+          role="alert"
+          className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-xs font-bold text-amber-900"
+        >
+          ⚠️ PIN d’exemple actiu ({simulatorConfig.defaultTeacherPinFallback}): configura{' '}
+          <code>VITE_TEACHER_PIN</code> abans d’usar-lo amb alumnat.
+        </div>
+      )}
+
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -341,6 +360,10 @@ export const TeacherDashboard: FC = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <PanicRgpdButton
+              variant="global"
+              className="flex items-center gap-1 rounded border border-red-300 bg-red-50 px-3 py-1.5 text-[11px] font-bold text-red-700 hover:bg-red-100"
+            />
             {payloads.length > 0 && (
               <button
                 type="button"
@@ -384,8 +407,23 @@ export const TeacherDashboard: FC = () => {
         </div>
 
         <div className="mt-4">
-          <DataSensitivityWarning extra="Els fitxers importats es queden en memòria d’aquest navegador i no surten cap enlloc." />
+          <DataSensitivityWarning extra="Els fitxers importats es queden en memòria d’aquest navegador i no surten cap enlloc. En equips compartits, fes servir un perfil de navegador per alumne." />
         </div>
+
+        {payloads.length > 0 && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-md border border-slate-200 bg-slate-50 p-2 text-[11px] font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={includeNiaCsv}
+              onChange={(e) => setIncludeNiaCsv(e.target.checked)}
+              className="mt-0.5"
+            />
+            <span>
+              Incloure columna NIA del mapa local — <strong>dada personal identificativa</strong>{' '}
+              (per defecte el CSV surt sense NIA).
+            </span>
+          </label>
+        )}
 
         <label
           htmlFor="teacher-files"
@@ -497,7 +535,7 @@ export const TeacherDashboard: FC = () => {
           Mapa opcional àlies↔NIA (només local del docent)
         </h3>
         <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
-          Serveix per relacionar el codi d’aula amb el número intern (NIA) sense desanonimitzar
+          Serveix per relacionar el codi d’aula amb el número intern (NIA) sense identificar l’alumne pel nom
           els payloads. Es desa només en aquest navegador i no s’inclou mai a l’exportació de
           l’alumnat. <strong>No hi escriguis DNI ni cap dada identificativa en clar.</strong>
         </p>
@@ -686,25 +724,56 @@ export const TeacherDashboard: FC = () => {
             {customCases.aiAuditCases.map((c) => (
               <li
                 key={`audit-${c.id}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
+                className="rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs"
               >
-                <span>
-                  <span className="font-semibold text-slate-800">{c.title}</span>{' '}
-                  <span className="text-[10px] text-slate-400">· Audita la IA · {c.id}</span>
-                </span>
-                <span className="flex flex-wrap items-center gap-1.5">
-                  <TrustBadge provenance={c.provenance} todayIso={TODAY_ISO} />
-                  {!isHumanReviewed(c.provenance) && (
-                    <button
-                      type="button"
-                      onClick={() => markReviewed(c.id)}
-                      className="flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100"
-                    >
-                      <CheckCircle size={11} aria-hidden="true" />
-                      He revisat aquest cas
-                    </button>
-                  )}
-                </span>
+                <details className="group">
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-semibold text-slate-800">{c.title}</span>{' '}
+                      <span className="text-[10px] text-slate-400">· Audita la IA · {c.id}</span>
+                    </span>
+                    <TrustBadge provenance={c.provenance} todayIso={TODAY_ISO} />
+                  </summary>
+                  <div className="mt-2 space-y-2 border-t border-slate-200 pt-2 text-[11px] leading-relaxed text-slate-600">
+                    <p>
+                      <strong className="text-slate-700">Escenari:</strong> {c.scenario}
+                    </p>
+                    <ul className="space-y-1.5">
+                      {c.statements.map((st) => (
+                        <li
+                          key={st.id}
+                          className={`rounded border p-1.5 ${
+                            st.isFalse
+                              ? 'border-red-200 bg-red-50 text-red-900'
+                              : 'border-slate-200 bg-white'
+                          }`}
+                        >
+                          <p className="font-semibold">
+                            {st.isFalse ? '✗ Falsa' : '✓ Certa'}
+                            {st.critical ? ' · error crític' : ''}: {st.text}
+                          </p>
+                          <p className="mt-0.5 text-slate-500">{st.explanation}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      <strong className="text-slate-700">Explicació:</strong> {c.explanation}
+                    </p>
+                    <div>
+                      <ReferenceList references={c.references} title="Fonts del cas" />
+                    </div>
+                    {!isHumanReviewed(c.provenance) && (
+                      <button
+                        type="button"
+                        onClick={() => markReviewed(c.id)}
+                        className="flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100"
+                      >
+                        <CheckCircle size={11} aria-hidden="true" />
+                        He revisat aquest cas
+                      </button>
+                    )}
+                  </div>
+                </details>
               </li>
             ))}
           </ul>

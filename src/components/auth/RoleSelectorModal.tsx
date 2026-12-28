@@ -10,7 +10,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { GraduationCap, Presentation, UserRound, X } from 'lucide-react';
 import { simulatorConfig, type SimulatorRole } from '../../config/simulatorConfig';
-import { getTeacherPin } from '../../lib/teacherSession';
+import { getTeacherPin, teacherPinUsesFallback } from '../../lib/teacherSession';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
 import { STUDENT_CODE_ERROR_TEXT, validateStudentCode } from '../../lib/studentCode';
@@ -186,6 +186,15 @@ export default function RoleSelectorModal() {
                   className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                 />
               </div>
+              {teacherPinUsesFallback() && (
+                <p
+                  role="alert"
+                  className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900"
+                >
+                  ⚠️ PIN d’exemple actiu ({simulatorConfig.defaultTeacherPinFallback}): configura{' '}
+                  <code>VITE_TEACHER_PIN</code> abans d’usar-lo amb alumnat.
+                </p>
+              )}
               <p className="text-xs text-slate-500">
                 El PIN és un <strong>bloqueig d’UX en el client</strong>, no una seguretat
                 criptogràfica: impedeix que l’alumnat entri al panell docent per accident. La
