@@ -4,9 +4,16 @@
 
 **Repositori:** <https://github.com/jmonta23-okf/sanitat-sim-template> · **Issues:** <https://github.com/jmonta23-okf/sanitat-sim-template/issues>
 
-Aquesta plantilla no és un simulador acabat: és la **capa comuna ja provada** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) més una **pàgina d'exemple**, un **motor genèric «Audita la IA»**, governança **OKF v0.3** i importador local de casos. Tot el que és específic d'un cicle o d'un mòdul viu al fitxer `src/config/simulatorConfig.ts`.
+Aquesta plantilla **no és un simulador acabat**: és un **punt de partida** (sessió i rols, pànic RGPD, exportació zod anonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) amb una **pàgina d'exemple**, un **motor genèric «Audita la IA»** i importador local de casos. El codi de la capa comuna és reutilitzable; **els continguts són d'exemple i s'han de substituir** pels del cicle.
 
 La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`).
+
+### Dos perfils, dues feines
+
+| Perfil | Què fa | On |
+|:-------|:-------|:---|
+| **Docent desenvolupador** | Adapta el simulador al seu cicle: identitat, marc curricular, mòduls, casos, glossari, referències i documentació | Edita `src/config/simulatorConfig.ts` i la carpeta `src/content/` (i, si cal, `src/modules/`) |
+| **Company docent** | No toca codi: utilitza el simulador, n'importa/exporta les dades de l'alumnat i pot afegir casos propis | Panell docent → «Casos personalitzats» (fitxer `.json` o JSON enganxat, vegeu `docs/PAQUET_LLM_CASOS.md`) |
 
 ---
 
@@ -22,9 +29,9 @@ cd <nou-repo>
 npm ci
 ```
 
-### 2. Edita `src/config/simulatorConfig.ts`
+### 2. Edita `src/config/simulatorConfig.ts` i `src/content/`
 
-És l'**únic fitxer obligatori** de canviar. Conté:
+La configuració viu a `simulatorConfig.ts` i els continguts a `src/content/` (`cases.ts`, `glossary.ts`, `references.ts`, `documentation.ts`). A `simulatorConfig.ts` hi ha:
 
 | Camp | Què hi va |
 |:-----|:----------|
@@ -35,8 +42,8 @@ npm ci
 | `repoUrl`, `demoUrl` | URL del repositori i de la demo publicada |
 | `okfNodeId` | Node OKF del simulador (p. ex. `<CICLE>-SIM-01`) |
 | `modules[]` | Àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags` |
-| `glossaryTerms[]` | Termes del glossari (mínim 3) amb definició i equivalents opcionals |
-| `sampleReferences[]` | 1–2 fonts oficials de referència (`OfficialReference`) |
+| `glossaryTerms[]` | Es carrega de `src/content/glossary.ts` (termes amb definició i equivalents opcionals) |
+| `sampleReferences[]` | Es carrega de `src/content/references.ts` (fonts oficials amb URL https) |
 | `defaultTeacherPinFallback` | PIN docent per defecte (`'1234'`; es pot sobreescriure amb `VITE_TEACHER_PIN`) |
 | `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); les etiquetes surten de `curriculumLabels()` |
 
@@ -44,10 +51,11 @@ També actualitza `public/manifest.json`, `index.html` (títol i descripció) i 
 
 ### 3. Afegeix el mòdul, les dades i els tests
 
-1. Crea `src/modules/<el-teu-modul>/<ElTeuModul>.tsx` seguint `src/modules/demo/DemoActivity.tsx`.
+1. Crea `src/modules/<el-teu-modul>/<ElTeuModul>.tsx` seguint `src/modules/demo/DemoActivity.tsx` i `src/components/shared/AuditAiStation.tsx`.
 2. Registra'l a `simulatorConfig.modules` i a la navegació de `src/App.tsx`.
-3. Cada acció real de l'alumne s'ha de registrar a `db.actionLogs` (amb `durationMs` si vols temps mitjà).
-4. Afegeix els tests purs a `src/lib/__tests__/` (Vitest). La lògica d'evidències i insígnies ha de continuar sent pura.
+3. Cada intent avaluable s'ha de registrar amb `logAction()` (`src/lib/actionLogger.ts`), amb `caseId`, `isRetry` i `startedAt` per mesurar una durada real > 0 ms. Els esdeveniments de sistema (mòdul completat, reinici) es marquen sols com a `system_event` i no alteren la precisió.
+4. Els continguts (casos, glossari, referències i documentació) es posen a `src/content/`.
+5. Afegeix els tests purs a `src/lib/__tests__/` (Vitest). La lògica d'evidències i insígnies ha de continuar sent pura.
 
 > **Regla d'or:** les mètriques i les insígnies han de sortir d'evidències reals (`actionLogs`), no de clics ornamentals.
 
@@ -86,7 +94,7 @@ npm run preview        # serveix dist/
 | `npm run preview` | Serveix `dist/` |
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
-| `npm test` | Vitest (9 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`) |
+| `npm test` | Vitest (10 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`) |
 | `npm run test:watch` | Vitest en mode watch |
 
 ### Variables d'entorn
@@ -104,11 +112,12 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 
 | Àrea | Fitxers |
 |:-----|:--------|
-| Configuració | `src/config/simulatorConfig.ts` (fitxer únic d'adaptació) |
+| Configuració | `src/config/simulatorConfig.ts` (identitat, marc curricular, mòduls i PIN) |
+| Continguts | `src/content/` (`cases.ts`, `glossary.ts`, `references.ts`, `documentation.ts`), desacoblats de la configuració |
 | Sessió i rols | `src/store/useAuthStore.ts` (alumne a `localStorage`; **sessió docent a `sessionStorage`**), `src/components/auth/RoleSelectorModal.tsx`, `RequireRole.tsx`, `src/lib/studentCode.ts` |
 | RGPD | `src/lib/panicRgpd.ts`, `src/components/rgpd/PanicRgpdButton.tsx` (2 passos, escriure `ESBORRAR`), `DataSensitivityWarning.tsx` |
 | Exportació | `src/lib/exportSchema.ts` (zod v1, `anonymized: true` per defecte, `dedupeLogs`, `buildAggregatedCsv` amb BOM UTF-8 + `;` + `,`), `src/lib/reflection.ts` |
-| Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent) |
+| Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent), `src/lib/actionLogger.ts`, `src/lib/analytics.ts` (intents avaluables vs esdeveniments de sistema), `src/lib/attemptStore.ts` (intents i Línies Vermelles persistents) |
 | Governança OKF v0.3 | `src/lib/okfGovernance.ts` (`OkfProvenance`, `trustStatus`, `validateProvenance`, `auditProvenance`, `importPendingProvenance`), `src/lib/sampleContent.ts`, `src/components/shared/TrustBadge.tsx` |
 | Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 1 cas d'exemple) i `src/components/shared/AuditAiStation.tsx` |
 | Factor Montse | `src/lib/customCasesSchema.ts` (zod), `src/lib/customCasesStore.ts` (localStorage), bloc «Casos personalitzats» al panell docent, `docs/PAQUET_LLM_CASOS.md` |
@@ -140,6 +149,9 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 - **MIAE v2.1:** Desenvolupament **Nivell 4** (cocreació humà-IA) · Ús d'alumnat **Nivell 0** (sense IA).
 - **OKF v0.3 (trust/freshness):** les referències i casos d'exemple porten procedència estructurada (`verified.by: process:template-init`, `staleAfter: 2027-06-30`) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent; els casos personalitzats queden com a `process:teacher-import-pending`.
 - **Glossari:** commutador **Llista / Targetes (Flashcards)** amb «Encara no la sé» i exportació **Anki `.tsv`** (UTF-8 BOM).
+- **Avaluació fiable:** la precisió i els errors només compten intents avaluables; les insígnies exigeixen casos diferents i es bloquegen amb Línies Vermelles. Els casos importats queden «Pendent de revisió docent» fins que el docent titular els valida.
+- **Pànic RGPD:** esborra IndexedDB, `localStorage` i `sessionStorage`, però **preserva la còpia offline del Service Worker** perquè l'app continuï funcionant sense xarxa.
+- **CSV segur:** neutralitza fórmules (`=`, `+`, `-`, `@`, tabulador) i inclou la columna **NIA** resolta des del mapa local àlies↔NIA (o `—`).
 
 ---
 
@@ -157,6 +169,6 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
 
-**Versió:** v1.1.0 (2026-12-28) — OKF v0.3, MIAE v2.1, ADR, Flashcards/Anki, Factor Montse i motor «Audita la IA».
+**Versió:** v1.2.0 (2026-12-28) — plantilla real (config vs `src/content/`), avaluació fiable, offline intacte i CSV segur.
 
 **Autor:** Josep Montañà Piqué

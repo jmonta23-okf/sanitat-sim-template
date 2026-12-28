@@ -164,9 +164,11 @@ export const TeacherDashboard: FC = () => {
 
   const handleExportCsv = () => {
     if (payloads.length === 0) return;
+    const niaByAlias: Record<string, string> = {};
+    for (const row of aliasMap) niaByAlias[row.alias.trim().toUpperCase()] = row.nia;
     downloadText(
       datedFilename('resum_classe', 'csv'),
-      buildAggregatedCsv(payloads),
+      buildAggregatedCsv(payloads, new Date(), { niaByAlias }),
       'text/csv;charset=utf-8'
     );
   };

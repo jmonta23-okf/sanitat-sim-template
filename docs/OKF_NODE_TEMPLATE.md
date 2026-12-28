@@ -70,9 +70,10 @@ tags: [simulador, formacio-professional, sanitari, okf]
 
 ## Governança OKF v0.3 (trust/freshness)
 
-- `verified.by` només pot començar per `human:` si una persona ha revisat el node; la verificació
-  automàtica es marca `process:template-init` (o `process:teacher-import-pending` per a casos
-  importats).
+- `verified.by` només pot començar per `human:` si una persona ha revisat el node. La verificació
+  automàtica es marca `process:template-init`; els cases importats pel docent **no** porten
+  `verified` (queden `unverified` → «⏳ Pendent de revisió docent») fins que una persona els revisi.
+  `machine-confirmed` només s'usa quan hi ha hagut una comprovació determinista real.
 - `stale_after` fixa la data de caducitat (p. ex. `2027-06-30`, curs 2026-2027): passada aquesta
   data, l'estat de confiança passa a `stale` i cal revisar el contingut.
 ```

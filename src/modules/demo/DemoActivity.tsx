@@ -9,14 +9,21 @@ import { simulatorConfig } from '../../config/simulatorConfig';
 import { db, type LogRow } from '../../lib/db';
 import { MODULE_COMPLETE_ACTION, computeEvidence } from '../../lib/evidence';
 import { getBadgeStatuses } from '../../lib/badges';
+import { logAction } from '../../lib/actionLogger';
+import { nowMs } from '../../lib/clock';
+import { attemptStore, type CaseAttemptState } from '../../lib/attemptStore';
 import { useAuthStore } from '../../store/useAuthStore';
 
 const DEMO_MODULE_ID = 'demo';
+const DEMO_CASE_ID = 'demo';
 
 export const DemoActivity: FC = () => {
   const studentId = useAuthStore((s) => s.studentId);
   const [logs, setLogs] = useState<LogRow[]>([]);
-  const [startedAt, setStartedAt] = useState<number>(() => Date.now());
+  const [startedAt, setStartedAt] = useState<number>(() => nowMs());
+  const [attemptState, setAttemptState] = useState<CaseAttemptState | undefined>(() =>
+    studentId ? attemptStore.get(studentId, DEMO_CASE_ID) : undefined
+  );
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
 
@@ -55,21 +62,42 @@ export const DemoActivity: FC = () => {
     };
   }, [studentId]);
 
-  const logAction = async (action: string, details: string, isError = false) => {
+  const recordAttempt = async (details: string, isError: boolean) => {
     if (!studentId || busy) return;
     setBusy(true);
     try {
-      const now = Date.now();
-      await db.actionLogs.add({
+      const recorded = attemptStore.recordAttempt(studentId, DEMO_CASE_ID, {
+        passed: !isError,
+        redLine: false,
+      });
+      setAttemptState(recorded.state);
+      await logAction({
         studentId,
         moduleId: DEMO_MODULE_ID,
-        action,
-        timestamp: new Date(now).toISOString(),
-        durationMs: Math.max(0, now - startedAt),
+        action: 'demo_check',
+        caseId: DEMO_CASE_ID,
         isError,
+        isRetry: recorded.isRetry,
+        startedAt,
         details,
       });
-      setStartedAt(Date.now());
+      setStartedAt(nowMs());
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const markComplete = async () => {
+    if (!studentId || busy) return;
+    setBusy(true);
+    try {
+      await logAction({
+        studentId,
+        moduleId: DEMO_MODULE_ID,
+        action: MODULE_COMPLETE_ACTION,
+        details: 'Activitat d’exemple completada',
+      });
       await reload();
     } finally {
       setBusy(false);
@@ -100,7 +128,7 @@ export const DemoActivity: FC = () => {
           <button
             type="button"
             disabled={busy || !studentId}
-            onClick={() => logAction('demo_check', 'Resposta correcta a l’activitat d’exemple')}
+            onClick={() => void recordAttempt('Resposta correcta a l’activitat d’exemple', false)}
             className="flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
             <CheckCircle size={14} aria-hidden="true" />
@@ -109,9 +137,7 @@ export const DemoActivity: FC = () => {
           <button
             type="button"
             disabled={busy || !studentId}
-            onClick={() =>
-              logAction('demo_check', 'Resposta amb error a l’activitat d’exemple', true)
-            }
+            onClick={() => void recordAttempt('Resposta amb error a l’activitat d’exemple', true)}
             className="flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
           >
             <XCircle size={14} aria-hidden="true" />
@@ -120,9 +146,7 @@ export const DemoActivity: FC = () => {
           <button
             type="button"
             disabled={busy || !studentId}
-            onClick={() =>
-              logAction(MODULE_COMPLETE_ACTION, 'Activitat d’exemple completada')
-            }
+            onClick={() => void markComplete()}
             className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
             <PlayCircle size={14} aria-hidden="true" />
@@ -133,6 +157,9 @@ export const DemoActivity: FC = () => {
         <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
           <RefreshCw size={11} aria-hidden="true" />
           {logs.length} evidències registrades per al codi {studentId || '—'}
+          {attemptState && attemptState.attempts > 0 && (
+            <span> · {attemptState.attempts} intents</span>
+          )}
         </p>
       </div>
 

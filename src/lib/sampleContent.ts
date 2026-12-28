@@ -1,12 +1,15 @@
 /**
- * sampleContent.ts — procedència OKF v0.3 de les dades d'exemple de la plantilla.
- * Substitueix-la pels casos i referències reals del teu cicle.
+ * sampleContent.ts — procedència de les dades d'exemple de la plantilla.
+ *
+ * Les referències d'exemple encara no han estat revisades per una persona:
+ * la procedència és `unverified` (només `generated`), de manera que la
+ * interfície mostra «⏳ Pendent de revisió docent».
  */
 
 import { simulatorConfig } from '../config/simulatorConfig';
-import { auditProvenance, type OkfProvenance } from './okfGovernance';
+import { unverifiedProvenance, type OkfProvenance } from './okfGovernance';
 
-/** Procedència de les referències d'exemple (verificació automàtica inicial). */
-export const templateReferenceProvenance: OkfProvenance = auditProvenance(
+/** Procedència de les referències d'exemple (pendent de revisió docent). */
+export const templateReferenceProvenance: OkfProvenance = unverifiedProvenance(
   simulatorConfig.sampleReferences
 );

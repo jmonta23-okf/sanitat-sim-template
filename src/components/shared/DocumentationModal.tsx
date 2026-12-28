@@ -11,6 +11,7 @@ import { useMemo, useState, type FC, type ReactNode } from 'react';
 import { BookOpen, Globe, GraduationCap, Presentation, Search, X } from 'lucide-react';
 import { simulatorConfig, type GlossaryTerm } from '../../config/simulatorConfig';
 import { filterGlossaryTerms } from '../../lib/glossarySearch';
+import { defaultDocumentationTabs } from '../../content/documentation';
 import { ANKI_FILENAME, buildAnkiTsv } from '../../lib/glossaryAnki';
 import { downloadText } from '../../lib/download';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
@@ -29,82 +30,6 @@ export interface DocTab {
   kind?: 'content' | 'glossary';
   blocks?: DocBlock[];
 }
-
-const DEFAULT_DOC_TABS: readonly DocTab[] = [
-  {
-    id: 'guia',
-    title: 'Guia ràpida',
-    subtitle: 'Com funciona el simulador en tres minuts',
-    blocks: [
-      {
-        heading: 'Què és aquest simulador',
-        paragraphs: [
-          `${simulatorConfig.name} (${simulatorConfig.okfNodeId}) és un simulador web local per practicar procediments del cicle ${simulatorConfig.cycleCode}. Funciona sense connexió i no envia dades a cap servidor.`,
-          'Cada mòdul registra les accions reals de l’alumnat com a evidències: el resum final i les insígnies surten d’aquestes evidències, no de clics ornamentals.',
-        ],
-      },
-      {
-        heading: 'Flux de treball',
-        bullets: [
-          'Entra amb un codi o àlies d’alumne (A01, A02…), mai amb el nom real ni el DNI.',
-          'Fes l’activitat del mòdul: cada acció queda registrada localment (IndexedDB).',
-          'Obre el resum, escriu la reflexió metacognitiva i exporta el JSON anonimitzat.',
-          'El docent importa els JSON/CSV al panell docent, que valida amb zod i deduplica.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'manual',
-    title: 'Manual de l’estudiant',
-    subtitle: 'Ús diari, privadesa i resolució de problemes',
-    blocks: [
-      {
-        heading: 'Privadesa de les dades',
-        paragraphs: [
-          'Tot es guarda al navegador: la base de dades local (IndexedDB), el perfil d’alumne i la reflexió. L’exportació és anonimitzada per defecte i només conté el codi/àlies.',
-          'Si necessites esborrar-ho tot (ordinador compartit, fi de pràctica), fes servir el botó «Pànic RGPD»: demana escriure ESBORRAR i buida IndexedDB, localStorage, sessionStorage i les cachés del Service Worker.',
-        ],
-      },
-      {
-        heading: 'Si alguna cosa no va',
-        bullets: [
-          'Si no apareix la versió nova, usa el botó «Actualitza» de l’avís inferior.',
-          'Si has canviat de codi d’alumne, les evidències anteriors queden associades al codi antic.',
-          'El PIN docent és només un bloqueig d’UX: no protegeix dades sensibles.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'docent',
-    title: 'Guia docent',
-    subtitle: 'Panell docent, avaluació i RGPD',
-    blocks: [
-      {
-        heading: 'Panell docent',
-        paragraphs: [
-          'El panell importa fitxers .json (un per alumne) i .csv d’accions. Cada fitxer es valida amb zod, s’informa dels errors de format i els payloads del mateix codi es dedupliquen conservant l’exportació més recent.',
-          'Els KPIs de temps mitjà només es calculen amb logs que informin durationMs; si cap log no en porta, es mostra «—».',
-        ],
-      },
-      {
-        heading: 'Avaluació per evidències',
-        bullets: [
-          'Les evidències surten dels registres reals de l’alumnat (accions, errors, durada).',
-          'Les insígnies són formatives i orientatives: no substitueixen l’avaluació del docent.',
-          'El mapa àlies↔NIA és opcional, local del docent i no s’exporta mai amb els payloads.',
-        ],
-      },
-    ],
-  },
-  {
-    id: 'glossari',
-    title: 'Glossari',
-    subtitle: 'Termes clau del simulador',
-    kind: 'glossary',
-  },
-];
 
 const TAB_ICONS: Record<string, ReactNode> = {
   guia: <BookOpen className="w-4 h-4" aria-hidden="true" />,
@@ -302,7 +227,7 @@ interface DocumentationModalProps {
 export const DocumentationModal: FC<DocumentationModalProps> = ({
   open,
   onClose,
-  tabs = DEFAULT_DOC_TABS,
+  tabs = defaultDocumentationTabs,
   glossary = simulatorConfig.glossaryTerms,
 }) => {
   const [activeTab, setActiveTab] = useState(tabs[0]?.id ?? 'guia');

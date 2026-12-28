@@ -9,6 +9,7 @@ import {
   importPendingProvenance,
   isIsoDate,
   trustStatus,
+  unverifiedProvenance,
   validateProvenance,
   type OkfProvenance,
 } from '../okfGovernance';
@@ -67,7 +68,7 @@ describe('trustStatus (OKF v0.3)', () => {
 
   it('té etiquetes llegibles per als quatre estats', () => {
     expect(TRUST_LABELS['human-reviewed']).toContain('Validat docent');
-    expect(TRUST_LABELS['machine-confirmed']).toContain('Revisió automàtica');
+    expect(TRUST_LABELS['machine-confirmed']).toContain('Comprovació automàtica');
     expect(TRUST_LABELS.stale).toContain('Caducat');
     expect(TRUST_LABELS.unverified).toContain('Pendent');
   });
@@ -82,29 +83,38 @@ describe('procedència de les dades d’exemple de la plantilla', () => {
     expect(validateProvenance(p)).toEqual([]);
   });
 
-  it('les referències d’exemple tenen procedència vàlida i mai human:', () => {
+  it('les referències d’exemple estan pendents de revisió docent (unverified)', () => {
     expect(validateProvenance(templateReferenceProvenance)).toEqual([]);
-    expect(templateReferenceProvenance.verified?.by).toBe(TEMPLATE_VERIFIED_BY);
+    expect(templateReferenceProvenance.verified).toBeUndefined();
     expect(templateReferenceProvenance.sources.map((r) => r.id)).toEqual(
       simulatorConfig.sampleReferences.map((r) => r.id)
     );
-    expect(trustStatus(templateReferenceProvenance, '2026-12-28')).toBe('machine-confirmed');
+    expect(trustStatus(templateReferenceProvenance, '2026-12-28')).toBe('unverified');
   });
 
-  it('els casos d’exemple d’Audita la IA també tenen procedència vàlida', () => {
+  it('els casos d’exemple d’Audita la IA també estan pendents de revisió', () => {
     for (const c of SAMPLE_AI_AUDIT_CASES) {
       expect(validateProvenance(c.provenance)).toEqual([]);
-      expect(c.provenance.verified?.by).toBe(TEMPLATE_VERIFIED_BY);
+      expect(c.provenance.verified).toBeUndefined();
       expect(c.provenance.staleAfter).toBe(STALE_AFTER_COURSE_2026_27);
       expect(c.provenance.sources.length).toBeGreaterThanOrEqual(1);
+      expect(trustStatus(c.provenance, '2026-12-28')).toBe('unverified');
     }
   });
 
-  it('importPendingProvenance força process:teacher-import-pending', () => {
+  it('importPendingProvenance no afegeix cap verified (queda pendent de revisió)', () => {
     const p = importPendingProvenance([ref], '2026-12-30');
-    expect(p.verified?.by).toBe(IMPORT_PENDING_BY);
+    expect(p.verified).toBeUndefined();
+    expect(p.generated.by).toBe(IMPORT_PENDING_BY);
     expect(validateProvenance(p)).toEqual([]);
-    expect(trustStatus(p, '2026-12-30')).toBe('machine-confirmed');
+    expect(trustStatus(p, '2026-12-30')).toBe('unverified');
+  });
+
+  it('unverifiedProvenance només té generated i es mostra com a pendent', () => {
+    const p = unverifiedProvenance([ref]);
+    expect(p.verified).toBeUndefined();
+    expect(trustStatus(p, '2026-12-28')).toBe('unverified');
+    expect(TRUST_LABELS.unverified).toBe('⏳ Pendent de revisió docent');
   });
 
   it('validateProvenance detecta errors en una procedència trencada', () => {

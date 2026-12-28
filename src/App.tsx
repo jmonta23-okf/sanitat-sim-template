@@ -139,7 +139,7 @@ export default function App() {
             onGoHome={() => setView('debrief')}
             reason="L’activitat d’exemple és per a l’alumnat. Canvia de perfil."
           >
-            <DemoActivity />
+            <DemoActivity key={studentId} />
           </RequireRole>
         )}
 

@@ -1,11 +1,16 @@
 /**
- * simulatorConfig.ts — FITXER ÚNIC D'ADAPTACIÓ del simulador.
+ * simulatorConfig.ts — configuració del simulador (identitat, marc
+ * curricular, mòduls i PIN docent per defecte).
  *
- * Quan es crea un simulador nou a partir d'aquesta plantilla (p. ex. `EL-TEU-SIM`),
- * tot el que canvia d'un centre/cicle a un altre es concentra aquí:
- * identitat, marc normatiu, mòduls, glossari, referències i PIN docent per defecte.
- * La resta de `src/` és capa comuna reutilitzable i no s'ha de tocar si no cal.
+ * Els CONTINGUTS (casos, glossari, referències i documentació) viuen a
+ * `src/content/`, desacoblats d'aquest fitxer. Un docent desenvolupador
+ * adapta el simulador editant `simulatorConfig.ts` i `src/content/`; un
+ * company docent no toca codi: importa/exporta un fitxer JSON de casos des
+ * del panell docent.
  */
+
+import { contentGlossary } from '../content/glossary';
+import { contentReferences } from '../content/references';
 
 export type SimulatorRole = 'student_year1' | 'student_year2' | 'teacher';
 
@@ -20,7 +25,7 @@ export interface SimulatorModuleConfig {
   route: string;
   /** Rols que poden obrir el mòdul. */
   allowedRoles: SimulatorRole[];
-  /** Etiquetes de resultats d'aprenentatge associats (RA1, RA2…). */
+  /** Etiquetes del marc curricular (RA1, OT1…). */
   raTags: string[];
 }
 
@@ -68,14 +73,14 @@ export interface SimulatorConfig {
   curriculumFramework: 'LOE' | 'LOGSE';
 }
 
-/** Claus d'emmagatzematge local (es poden deixar igual o prefixar amb l'`id`). */
+/** Claus d'emmagatzematge local (poden quedar igual o prefixar-se amb l'`id`). */
 export const STORAGE_PREFIX = 'sanitat-sim';
 
 export const simulatorConfig: SimulatorConfig = {
   id: 'sanitat-sim-template',
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.1.0',
+  version: '1.2.0',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -115,48 +120,8 @@ export const simulatorConfig: SimulatorConfig = {
       raTags: [],
     },
   ],
-  glossaryTerms: [
-    {
-      ca: 'RGPD',
-      es: 'RGPD',
-      en: 'GDPR',
-      definition:
-        'Reglament (UE) 2016/679, relatiu a la protecció de les persones físiques pel que fa al tractament de dades personals. Fixa els principis de licitud, minimització i seguretat que també s’apliquen a les dades d’aula.',
-    },
-    {
-      ca: 'RA (resultat d’aprenentatge)',
-      es: 'RA (resultado de aprendizaje)',
-      en: 'Learning outcome',
-      definition:
-        'Enunciat que descriu què ha de saber fer l’alumnat en acabar un mòdul. És la referència de la programació i de l’avaluació competencial.',
-    },
-    {
-      ca: 'CA (criteri d’avaluació)',
-      es: 'CA (criterio de evaluación)',
-      en: 'Assessment criterion',
-      definition:
-        'Concreció observable del resultat d’aprenentatge: indica com s’ha de demostrar l’assoliment i amb quins indicis es pot valorar.',
-    },
-  ],
-  sampleReferences: [
-    {
-      id: 'rgpd',
-      title: 'Reglament (UE) 2016/679 (RGPD)',
-      publisher: 'Diari Oficial de la Unió Europea',
-      year: '2016',
-      url: 'https://eur-lex.europa.eu/eli/reg/2016/679/oj',
-      note: 'Norma base de protecció de dades personals a la UE.',
-    },
-    {
-      id: 'lopdgdd',
-      title:
-        'Llei Orgànica 3/2018, de Protecció de Dades Personals i garantia dels drets digitals',
-      publisher: 'Boletín Oficial del Estado',
-      year: '2018',
-      url: 'https://www.boe.es/eli/es/lo/2018/12/05/3',
-      note: 'Desplega i completa el RGPD a l’Estat espanyol.',
-    },
-  ],
+  glossaryTerms: [...contentGlossary],
+  sampleReferences: [...contentReferences],
   defaultTeacherPinFallback: '1234',
   curriculumFramework: 'LOE',
 };
@@ -170,9 +135,80 @@ export const CURRICULUM_LABELS: Record<
   LOGSE: { unit: 'Crèdit', outcome: 'OT', criteria: 'IA' },
 };
 
+/** Retorna les etiquetes d'un marc curricular concret ('LOE' o 'LOGSE'). */
+export function curriculumLabelsFor(framework: 'LOE' | 'LOGSE'): {
+  unit: string;
+  outcome: string;
+  criteria: string;
+} {
+  return CURRICULUM_LABELS[framework];
+}
+
 /** Retorna les etiquetes del marc curricular actiu. */
 export function curriculumLabels(): { unit: string; outcome: string; criteria: string } {
-  return CURRICULUM_LABELS[simulatorConfig.curriculumFramework];
+  return curriculumLabelsFor(simulatorConfig.curriculumFramework);
+}
+
+/**
+ * Valida els invariants estructurals d'una configuració (buit = correcta).
+ * No fixa cap valor concret: serveix perquè qualsevol simulador derivat
+ * (un altre id, cicle, marc curricular o PIN) pugui validar-se.
+ */
+export function validateSimulatorConfig(cfg: SimulatorConfig): string[] {
+  const errors: string[] = [];
+  const required: (keyof SimulatorConfig)[] = [
+    'id',
+    'name',
+    'shortName',
+    'version',
+    'cycle',
+    'cycleCode',
+    'legalFramework',
+    'normativeReference',
+    'dataReferenceDate',
+    'repoUrl',
+    'demoUrl',
+    'okfNodeId',
+    'defaultTeacherPinFallback',
+  ];
+  for (const key of required) {
+    const value = cfg[key];
+    if (typeof value !== 'string' || value.trim().length === 0) {
+      errors.push(`${key}: buit`);
+    }
+  }
+  if (!/^[a-z0-9-]+$/.test(cfg.id)) errors.push('id: format (minúscules, xifres i guions)');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cfg.dataReferenceDate)) {
+    errors.push('dataReferenceDate: cal una data ISO YYYY-MM-DD');
+  }
+  if (!cfg.repoUrl.startsWith('https://')) errors.push('repoUrl: cal https://');
+  if (!cfg.demoUrl.startsWith('https://')) errors.push('demoUrl: cal https://');
+  if (cfg.defaultTeacherPinFallback.trim().length < 4) {
+    errors.push('defaultTeacherPinFallback: mínim 4 caràcters');
+  }
+  if (!['LOE', 'LOGSE'].includes(cfg.curriculumFramework)) {
+    errors.push('curriculumFramework: LOE o LOGSE');
+  }
+  if (cfg.modules.length === 0) errors.push('modules: buit');
+  for (const mod of cfg.modules) {
+    if (!mod.id) errors.push('modules: id buit');
+    if (!mod.label) errors.push(`modules:${mod.id}: label buit`);
+    if (!mod.route.startsWith('/')) errors.push(`modules:${mod.id}: route ha de començar per /`);
+    if (mod.allowedRoles.length === 0) errors.push(`modules:${mod.id}: sense rols`);
+  }
+  if (cfg.glossaryTerms.length === 0) errors.push('glossaryTerms: buit');
+  for (const term of cfg.glossaryTerms) {
+    if (!term.ca) errors.push('glossaryTerms: terme buit');
+    if (term.definition.trim().length < 10) {
+      errors.push(`glossaryTerms:${term.ca}: definició massa curta`);
+    }
+  }
+  if (cfg.sampleReferences.length === 0) errors.push('sampleReferences: buit');
+  for (const ref of cfg.sampleReferences) {
+    if (!ref.id || !ref.title) errors.push('sampleReferences: id o títol buit');
+    if (!ref.url.startsWith('https://')) errors.push(`sampleReferences:${ref.id}: cal https://`);
+  }
+  return errors;
 }
 
 /** Retorna la configuració d'un mòdul pel seu `id` (o `undefined`). */

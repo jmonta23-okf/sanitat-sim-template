@@ -82,3 +82,39 @@ cap domini específic (ni restes de cap simulador derivat).
 
 - Substituir el cas d’exemple d’«Audita la IA» i el glossari pels del cicle nou.
 - Revisió docent de les referències d’exemple per passar de `machine-confirmed` a `human-reviewed`.
+
+---
+
+## Sessió 3 · 2026-12-28 · Sprint v1.2.0 (fases 0, 1 i 2) — plantilla real, avaluació fiable, offline/CSV segurs
+
+**Objectiu:** fer la plantilla realment reutilitzable, separar continguts de configuració, corregir la
+credibilitat documental i blindar l’avaluació, l’offline i l’exportació CSV.
+
+### Què s’ha fet
+
+- **Fase 0 · credibilitat**: `importPendingProvenance()` deixa `verified: undefined` (els casos
+  importats es mostren «⏳ Pendent de revisió docent», mai «Revisió automàtica»); nou
+  `unverifiedProvenance()`; `auditProvenance()` només per a comprovacions deterministes reals.
+  Cas d’exemple coherent (dades de l’alumnat) amb **RGPD art. 5** i **LOPDGDD art. 11** i procedència
+  `unverified`. `NOTICE.md` amb el **Reglament (UE) 2026/1744** (Digital Omnibus on AI):
+  Annex III (educació) ajornat al 2/12/2027; art. 5, 4 i 50 ja vigents. `README.md` i `AGENTS.md`
+  nets: dos perfils (docent desenvolupador vs company docent), sense rutes privades ni afirmacions
+  exagerades.
+- **Fase 1 · plantilla real**: `src/content/` amb `cases.ts`, `glossary.ts`, `references.ts` i
+  `documentation.ts`; `simulatorConfig.ts` només configuració + `validateSimulatorConfig()` /
+  `curriculumLabelsFor()`. `configIntegrity.test.ts` reescrit amb invariants genèrics i test de
+  configuració derivada fictícia (`tes-sim`, `TES`, LOGSE, PIN propi).
+- **Fase 2 · avaluació fiable i seguretat**: `analytics.ts` (`graded_attempt` vs `system_event`,
+  fallback per a imports antics), `actionLogger.ts` (durada mínima 1 ms), `attemptStore.ts`
+  (intents i Línies Vermelles persistents per alumne+cas, `isRetry`), insígnies per `caseId`
+  diferents i bloquejades per Línies Vermelles, `panicRgpd` preserva l’app-shell del Service
+  Worker, `PwaNotice` no recarrega a la primera visita, `csvCell` neutralitza fórmules i
+  `buildAggregatedCsv` resol la columna **NIA** des del mapa àlies↔NIA.
+- **Tests**: nou `classroomWorkflow.test.ts` (recorregut d’aula de punta a punta); total 10 fitxers / 115 tests.
+
+### Verificacions
+
+- `npx tsc -b` → 0 errors.
+- `npm run lint` → 0 errors i 0 warnings.
+- `npm test` → 10 fitxers / 115 tests en verd.
+- `npm run build` → OK (`dist/` < 1 MB, `dist/sw.js` regenerat).

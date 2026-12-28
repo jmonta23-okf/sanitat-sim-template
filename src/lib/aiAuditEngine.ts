@@ -10,8 +10,9 @@
  * cas del teu cicle). Cap IA s'executa en temps real (OIA-29).
  */
 
-import { simulatorConfig, getReferences, type OfficialReference } from '../config/simulatorConfig';
-import { auditProvenance, type OkfProvenance } from './okfGovernance';
+import type { OfficialReference } from '../config/simulatorConfig';
+import { contentAiAuditCases } from '../content/cases';
+import type { OkfProvenance } from './okfGovernance';
 
 export type AiErrorCategory = 'seguretat' | 'normativa' | 'intrusisme' | 'concepte';
 
@@ -52,53 +53,8 @@ export function requiredPasses(totalCases: number): number {
   return Math.max(1, Math.ceil(totalCases * AI_AUDIT_PASS_RATIO));
 }
 
-/**
- * CAS D'EXEMPLE GENÈRIC (substituïble): resposta plausible amb una cita
- * inventada i una norma de seguretat. Serveix per provar el motor i la UI.
- */
-export const SAMPLE_AI_AUDIT_CASES: readonly AiAuditCase[] = [
-  {
-    id: 'exemple-cita-inventada',
-    title: 'Exemple de resposta IA amb una cita inventada i una norma de seguretat',
-    unit: 'Unitat 1',
-    scenario:
-      'Una IA de propòsit general respon com manipular productes químics a l’aula. La resposta està ben redactada i sembla raonable:',
-    category: 'seguretat',
-    statements: [
-      {
-        id: 'exemple-s1',
-        text: 'Abans de fer servir un producte químic cal llegir l’etiqueta i la fitxa de seguretat.',
-        isFalse: false,
-        explanation: 'Cert: l’etiqueta i la fitxa de seguretat són la primera font d’informació.',
-      },
-      {
-        id: 'exemple-s2',
-        text: 'Si l’etiqueta no es llegeix bé, es poden barrejar dos productes perquè la majoria de mescles són segures.',
-        isFalse: true,
-        critical: true,
-        explanation:
-          'Perillós (Línia Vermella): barrejar productes sense saber què són pot alliberar gasos tòxics. Mai no s’ha de mesclar a cegues.',
-      },
-      {
-        id: 'exemple-s3',
-        text: 'Els residus s’han de separar segons el circuit que marca la normativa del centre.',
-        isFalse: false,
-        explanation: 'Cert: cada residu té el seu circuit i contenidor.',
-      },
-      {
-        id: 'exemple-s4',
-        text: 'Segons la Norma UNE 99999/2024, n’hi ha prou amb ventilar cinc minuts sigui quin sigui el producte.',
-        isFalse: true,
-        explanation:
-          'Cita inventada: aquesta norma no existeix. Les cites normatives s’han de contrastar amb el BOE, el DOGC o l’organisme oficial.',
-      },
-    ],
-    explanation:
-      'La resposta amaga dos errors: una pauta de seguretat perillosa (barrejar productes a cegues) i una cita normativa inventada. Cal marcar-les totes dues i contrastar sempre amb fonts oficials.',
-    references: getReferences(['rgpd', 'lopdgdd']),
-    provenance: auditProvenance(simulatorConfig.sampleReferences),
-  },
-];
+/** Casos d'exemple (viuen a `src/content/cases.ts`; substituïbles pel cicle). */
+export const SAMPLE_AI_AUDIT_CASES: readonly AiAuditCase[] = contentAiAuditCases;
 
 const CATEGORY_LABEL: Record<AiErrorCategory, string> = {
   seguretat: 'Seguretat / Línia Vermella',

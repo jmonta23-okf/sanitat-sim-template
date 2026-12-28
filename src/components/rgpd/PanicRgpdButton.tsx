@@ -116,8 +116,9 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                     El <strong>sessionStorage</strong>: inclosa la sessió docent oberta.
                   </li>
                   <li>
-                    Les <strong>cachés del Service Worker</strong> (PWA): caldrà recarregar
-                    l’aplicació.
+                    Les possibles <strong>dades d’usuari en caché</strong>. La còpia offline de
+                    l’aplicació (Service Worker) es conserva perquè puguis continuar treballant
+                    sense xarxa.
                   </li>
                 </ul>
                 <p className="text-[11px] text-slate-500">

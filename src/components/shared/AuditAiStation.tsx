@@ -1,19 +1,27 @@
 /**
  * AuditAiStation.tsx — vista genèrica «Audita la IA» (exemple de plantilla).
  *
- * Mecànica: marcar les afirmacions falses d'una resposta plausible, triar la
- * categoria d'error i rebre feedback amb fonts oficials. Error crític no
- * detectat = Línia Vermella. Els casos personalitzats importats pel docent
- * s'afegeixen automàticament amb el distintiu «Cas personalitzat local».
- *
- * Nota transparent: cap IA s'executa en temps real (OIA-29).
+ * · Marca les afirmacions falses d'una resposta plausible i tria la categoria.
+ * · Error crític no detectat = Línia Vermella. L'estat (Línia Vermella i
+ *   nombre d'intents) es desa per alumne + cas: canviar de pestanya o
+ *   recarregar no l'esborra.
+ * · Cada intent es registra amb `eventType: 'graded_attempt'`, `caseId`,
+ *   `isRetry` i una durada real > 0 ms.
+ * · Llenguatge clar per a l'alumnat: cap sigla interna a la pantalla.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle, Info, RotateCcw, ShieldAlert, XCircle } from 'lucide-react';
 import { simulatorConfig } from '../../config/simulatorConfig';
-import { db } from '../../lib/db';
+import { db, type LogRow } from '../../lib/db';
 import { MODULE_COMPLETE_ACTION } from '../../lib/evidence';
+import { logAction } from '../../lib/actionLogger';
+import { nowMs } from '../../lib/clock';
+import {
+  attemptStore,
+  hasActiveRedLine,
+  type CaseAttemptState,
+} from '../../lib/attemptStore';
 import {
   AI_ERROR_CATEGORIES,
   SAMPLE_AI_AUDIT_CASES,
@@ -49,9 +57,13 @@ export default function AuditAiStation() {
   const [index, setIndex] = useState(0);
   const [attempt, setAttempt] = useState<CaseAttempt>({ selected: [], category: null, result: null });
   const [results, setResults] = useState<Record<string, { passed: boolean; redLine: boolean }>>({});
+  const [persisted, setPersisted] = useState<Record<string, CaseAttemptState>>(() =>
+    studentId ? attemptStore.read(studentId) : {}
+  );
   const [failed, setFailed] = useState(false);
   const [completed, setCompleted] = useState(false);
-  const lastAt = useRef<number | null>(null);
+  /** Instant en què s'ha obert el cas actual (per mesurar la durada real). */
+  const caseStartedAt = useRef<number>(nowMs());
 
   useEffect(() => {
     const unsubscribe = subscribeCustomCases(() => {
@@ -67,12 +79,12 @@ export default function AuditAiStation() {
       .where('studentId')
       .equals(studentId)
       .toArray()
-      .then((rows) => {
-        if (!cancelled) {
-          setCompleted(
-            rows.some((l) => l.moduleId === MODULE_ID && l.action === MODULE_COMPLETE_ACTION)
-          );
-        }
+      .then((rows: LogRow[]) => {
+        if (cancelled) return;
+        setCompleted(
+          rows.some((l) => l.moduleId === MODULE_ID && l.action === MODULE_COMPLETE_ACTION)
+        );
+        setPersisted(attemptStore.read(studentId));
       })
       .catch(() => {
         /* sense dades locals: es comença de zero */
@@ -87,26 +99,13 @@ export default function AuditAiStation() {
     [customCases]
   );
   const current = cases[Math.min(index, cases.length - 1)];
+  const currentState = studentId ? persisted[current.id] : undefined;
   const isCustom = isCustomProvenance(current.provenance);
 
-  const record = async (
-    action: string,
-    options: { isError?: boolean; details?: string } = {}
-  ) => {
-    if (!studentId) return;
-    const now = Date.now();
-    const previous = lastAt.current ?? now;
-    lastAt.current = now;
-    await db.actionLogs.add({
-      studentId,
-      moduleId: MODULE_ID,
-      action,
-      timestamp: new Date(now).toISOString(),
-      durationMs: Math.max(0, now - previous),
-      ...(options.isError !== undefined ? { isError: options.isError } : {}),
-      ...(options.details !== undefined ? { details: options.details } : {}),
-    });
-  };
+  // En canviar de cas es reinicia el cronòmetre.
+  useEffect(() => {
+    caseStartedAt.current = nowMs();
+  }, [current.id]);
 
   const toggleStatement = (id: string) => {
     if (attempt.result || failed) return;
@@ -119,17 +118,37 @@ export default function AuditAiStation() {
   };
 
   const check = async () => {
-    if (attempt.result || failed || attempt.category === null) return;
+    if (!studentId || attempt.result || attempt.category === null) return;
     const res = evaluateAiAudit(current, attempt.selected, attempt.category);
     setAttempt((prev) => ({ ...prev, result: res }));
 
-    await record('ai_audit_case', {
+    const recorded = attemptStore.recordAttempt(studentId, current.id, {
+      passed: res.passed,
+      redLine: res.redLine,
+    });
+    setPersisted((prev) => ({ ...prev, [current.id]: recorded.state }));
+
+    await logAction({
+      studentId,
+      moduleId: MODULE_ID,
+      action: 'ai_audit_case',
+      caseId: current.id,
       isError: !res.passed,
+      isRetry: recorded.isRetry,
+      startedAt: caseStartedAt.current,
       details: `${current.id}:${res.passed ? 'pass' : 'fail'}:${res.redLine ? 'lv' : 'ok'}`,
     });
 
     if (res.redLine) {
-      await record('red_line', { isError: true, details: `${current.id}:error_critic` });
+      await logAction({
+        studentId,
+        moduleId: MODULE_ID,
+        action: 'red_line',
+        caseId: current.id,
+        isError: true,
+        isRetry: recorded.isRetry,
+        details: `${current.id}:error_critic`,
+      });
       setFailed(true);
       return;
     }
@@ -139,7 +158,10 @@ export default function AuditAiStation() {
     const session = evaluateAiAuditSession(nextResults, cases);
     if (session.passed && !completed) {
       setCompleted(true);
-      await record(MODULE_COMPLETE_ACTION, {
+      await logAction({
+        studentId,
+        moduleId: MODULE_ID,
+        action: MODULE_COMPLETE_ACTION,
         details: `${session.passedCases}/${session.totalCases} casos auditats`,
       });
     }
@@ -149,22 +171,17 @@ export default function AuditAiStation() {
     if (index < cases.length - 1) {
       setIndex(index + 1);
       setAttempt({ selected: [], category: null, result: null });
+      setFailed(false);
     }
   };
 
   const retryCase = () => {
     setAttempt({ selected: [], category: null, result: null });
-  };
-
-  const retryStation = async () => {
-    setIndex(0);
-    setAttempt({ selected: [], category: null, result: null });
-    setResults({});
     setFailed(false);
-    await record('station_retry', { details: 'nova temptativa' });
   };
 
   const res = attempt.result;
+  const activeRedLine = hasActiveRedLine(currentState);
 
   return (
     <section className="space-y-4">
@@ -173,20 +190,24 @@ export default function AuditAiStation() {
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Una «IA de propòsit general» dona respostes ben redactades i plausibles. Marca les
           afirmacions que creus <strong>falses o perilloses</strong>, tria la categoria d’error i
-          corregeix. Deixar passar un error crític és <strong>Línia Vermella</strong>. Els casos
+          corregeix. Deixar passar un error crític és una <strong>Línia Vermella</strong>. Els casos
           d’aquesta vista són d’exemple: substitueix-los pels del teu cicle.
         </p>
         <p className="mt-2 flex items-start gap-1.5 rounded-md bg-blue-50 p-2 text-[11px] leading-relaxed text-blue-900">
           <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
-            <strong>Nota transparent (OIA-29):</strong> cap IA s’executa en temps real: són exemples
-            estàtics creats per entrenar el pensament crític.
+            Cap IA s’executa en temps real: són exemples estàtics per entrenar el pensament crític.
           </span>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
             Cas {index + 1} / {cases.length}
           </span>
+          {currentState && currentState.attempts > 0 && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
+              Intent {currentState.attempts}
+            </span>
+          )}
           {completed && (
             <span className="flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-white">
               <CheckCircle size={12} aria-hidden="true" /> Activitat superada
@@ -194,6 +215,24 @@ export default function AuditAiStation() {
           )}
         </div>
       </header>
+
+      {activeRedLine && !res && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900"
+        >
+          <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="space-y-1">
+            <p className="font-bold">
+              Tens una Línia Vermella registrada en aquest cas (intent {currentState?.attempts ?? 0})
+            </p>
+            <p>
+              Cal resoldre el cas: marca bé les afirmacions falses i la categoria perquè quedi
+              resolt abans de continuar.
+            </p>
+          </div>
+        </div>
+      )}
 
       {failed && (
         <div
@@ -206,10 +245,10 @@ export default function AuditAiStation() {
             <p>{res?.missed.find((s) => s.critical)?.explanation ?? 'Revisa la resposta del cas.'}</p>
             <button
               type="button"
-              onClick={() => void retryStation()}
+              onClick={retryCase}
               className="flex items-center gap-1 rounded-md border border-red-300 bg-white px-2.5 py-1.5 font-bold text-red-700 hover:bg-red-100"
             >
-              <RotateCcw size={12} aria-hidden="true" /> Nova temptativa
+              <RotateCcw size={12} aria-hidden="true" /> Torna-ho a provar
             </button>
           </div>
         </div>
@@ -276,7 +315,7 @@ export default function AuditAiStation() {
                     {showResult && statement.isFalse && (
                       <span className="mt-1 block text-[11px] font-semibold">
                         {missedCritical
-                          ? '🚨 Error crític no detectat (LV): '
+                          ? '🚨 Error crític no detectat: '
                           : selected
                             ? '✓ Falsa detectada: '
                             : '· Falsa no detectada: '}

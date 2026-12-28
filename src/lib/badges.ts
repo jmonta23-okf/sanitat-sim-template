@@ -1,13 +1,15 @@
 /**
  * badges.ts — insígnies formatives derivades d'evidències reals.
  *
- * Cada insígnia descriu una conducta observable (constància, precisió,
- * reflexió) i es desbloqueja només amb dades de `actionLogs` + reflexió.
- * No hi ha insígnies per «clicar»: si no hi ha evidència, no es desbloqueja.
+ * · Les insígnies de precisió i constància exigeixen **casos diferents**
+ *   (`caseId` distints): repetir 10 vegades el mateix cas no les desbloqueja.
+ * · La precisió es bloqueja si hi ha hagut cap Línia Vermella registrada.
+ * · Els esdeveniments de sistema no compten com a intents.
  */
 
 import type { ActionLog } from './exportSchema';
 import type { EvidenceSummary } from './evidence';
+import { gradableLogs, summarizeAttempts } from './analytics';
 
 export type BadgeId = 'first-evidence' | 'precision' | 'persistence' | 'reflection';
 
@@ -22,34 +24,35 @@ export interface BadgeStatus extends BadgeDefinition {
   unlocked: boolean;
 }
 
-/** Llindars (purs, exportats per als tests). */
-export const PRECISION_MIN_ACTIONS = 5;
-export const PERSISTENCE_MIN_ACTIONS = 10;
+/** Nombre mínim de casos diferents per a la precisió. */
+export const PRECISION_MIN_CASES = 3;
+/** Nombre mínim de casos diferents per a la constància. */
+export const PERSISTENCE_MIN_CASES = 3;
 
 export const BADGES: readonly BadgeDefinition[] = [
   {
     id: 'first-evidence',
     icon: '🌱',
     title: 'Primera evidència',
-    description: 'Ha registrat com a mínim una acció real a l’activitat.',
+    description: 'Ha registrat com a mínim un intent avaluable a l’activitat.',
   },
   {
     id: 'precision',
     icon: '🎯',
     title: 'Precisió',
-    description: `Cinc accions o més amb el 100 % sense errors (llindar: ${PRECISION_MIN_ACTIONS}).`,
+    description: `Tres casos diferents o més amb el 100 % d’encert i cap Línia Vermella (llindar: ${PRECISION_MIN_CASES} casos).`,
   },
   {
     id: 'persistence',
     icon: '🔁',
     title: 'Constància',
-    description: `Deu accions o més registrades (llindar: ${PERSISTENCE_MIN_ACTIONS}).`,
+    description: `Tres casos diferents o més treballats (llindar: ${PERSISTENCE_MIN_CASES} casos diferents).`,
   },
   {
     id: 'reflection',
     icon: '🪞',
     title: 'Reflexió metacognitiva',
-    description: 'Ha escrit una reflexió de tancament amb evidències prèvies.',
+    description: 'Ha escrit una reflexió de tancament amb intents avaluables previs.',
   },
 ];
 
@@ -61,14 +64,19 @@ export interface BadgeContext {
 
 /** Avalua les 4 insígnies sobre les evidències de l'alumne actiu. */
 export function evaluateBadges(context: BadgeContext): Record<BadgeId, boolean> {
-  const { evidence, logs, hasReflection } = context;
+  const { logs, hasReflection } = context;
+  const stats = summarizeAttempts(logs);
+  const hasRedLine = logs.some((l) => l.action === 'red_line');
 
   return {
-    'first-evidence': evidence.totalActions >= 1,
+    'first-evidence': stats.gradedAttempts >= 1,
     precision:
-      evidence.totalActions >= PRECISION_MIN_ACTIONS && evidence.accuracyPct === 100,
-    persistence: evidence.totalActions >= PERSISTENCE_MIN_ACTIONS,
-    reflection: hasReflection && logs.length >= 1,
+      stats.gradedAttempts >= PRECISION_MIN_CASES &&
+      stats.accuracyPct === 100 &&
+      stats.distinctCases >= PRECISION_MIN_CASES &&
+      !hasRedLine,
+    persistence: stats.distinctCases >= PERSISTENCE_MIN_CASES,
+    reflection: hasReflection && gradableLogs(logs).length >= 1,
   };
 }
 

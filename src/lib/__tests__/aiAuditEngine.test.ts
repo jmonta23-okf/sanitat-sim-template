@@ -15,6 +15,7 @@ describe('cas d’exemple genèric', () => {
   it('n’hi ha exactament 1 (plantilla substituïble)', () => {
     expect(SAMPLE_AI_AUDIT_CASES).toHaveLength(1);
     expect(sample.title.toLowerCase()).toContain('exemple');
+    expect(sample.id).toBe('exemple-dades-alumnes');
   });
 
   it('té 4 afirmacions amb 1–2 falses, explicacions i fonts oficials', () => {
@@ -32,9 +33,12 @@ describe('cas d’exemple genèric', () => {
     expect(sample.explanation.length).toBeGreaterThan(20);
   });
 
-  it('inclou una cita inventada i un error crític marcat', () => {
-    const text = JSON.stringify(sample).toLowerCase();
-    expect(text).toContain('norma une 99999/2024');
+  it('l’enunciat i les fonts coincideixen: RGPD art. 5 i LOPDGDD art. 11', () => {
+    const text = JSON.stringify(sample);
+    expect(text).toContain('art. 5');
+    expect(text).toContain('art. 11');
+    expect(sample.references.map((r) => r.id).sort()).toEqual(['lopdgdd', 'rgpd']);
+    expect(sample.references.every((r) => r.url.startsWith('https://'))).toBe(true);
     expect(sample.statements.some((s) => s.isFalse && s.critical)).toBe(true);
   });
 

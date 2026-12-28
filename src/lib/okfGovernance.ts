@@ -49,6 +49,11 @@ export function isIsoDate(value: string): boolean {
  *   2. `todayIso > staleAfter` → 'stale'.
  *   3. `verified.by` amb prefix `human:` → 'human-reviewed'.
  *   4. Qualsevol altre `verified.by` → 'machine-confirmed'.
+ *
+ * `machine-confirmed` NOMÉS s'ha de fer servir quan hi ha hagut una
+ * comprovació determinista real (p. ex. un contrast automàtic verificat).
+ * Si no hi ha hagut cap comprovació, la procedència ha de quedar sense
+ * `verified` i es mostra com a pendent de revisió docent.
  */
 export function trustStatus(provenance: OkfProvenance, todayIso: string): TrustStatus {
   if (!provenance.verified) return 'unverified';
@@ -58,9 +63,9 @@ export function trustStatus(provenance: OkfProvenance, todayIso: string): TrustS
 
 export const TRUST_LABELS: Record<TrustStatus, string> = {
   'human-reviewed': '✓ Validat docent',
-  'machine-confirmed': '⚙ Revisió automàtica',
-  stale: '⏳ Caducat — cal revisió',
-  unverified: '⏳ Pendent revisió',
+  'machine-confirmed': '⚙ Comprovació automàtica',
+  stale: '⏳ Caducat — cal revisió docent',
+  unverified: '⏳ Pendent de revisió docent',
 };
 
 /** Retorna la llista de camps invàlids d'una procedència (buit = correcta). */
@@ -102,8 +107,9 @@ export function auditProvenance(
 }
 
 /**
- * Procedència forçada per a casos importats pel docent: SEMPRE
- * `process:teacher-import-pending` (encara que el JSON intenti dir `human:`).
+ * Procedència d'un cas importat pel docent: només `generated`, SENSE
+ * `verified` (encara que el JSON intenti dir `human:`). Per tant
+ * `trustStatus()` retorna 'unverified' → «⏳ Pendent de revisió docent».
  */
 export function importPendingProvenance(
   sources: readonly OfficialReference[],
@@ -111,12 +117,23 @@ export function importPendingProvenance(
 ): OkfProvenance {
   const at = isIsoDate(importDate) ? importDate : TEMPLATE_DATE;
   return {
-    generated: { by: 'process:teacher-import', at },
-    verified: {
-      by: IMPORT_PENDING_BY,
-      at,
-      scope: 'import local del docent: pendent de revisió humana abans d’usar-se a examen',
-    },
+    generated: { by: IMPORT_PENDING_BY, at },
+    staleAfter: STALE_AFTER_COURSE_2026_27,
+    sources: [...sources],
+  };
+}
+
+/**
+ * Procedència sense cap verificació (només `generated`): es mostra com a
+ * 'unverified' fins que una persona la revisi.
+ */
+export function unverifiedProvenance(
+  sources: readonly OfficialReference[],
+  generatedAt: string = TEMPLATE_DATE
+): OkfProvenance {
+  const at = isIsoDate(generatedAt) ? generatedAt : TEMPLATE_DATE;
+  return {
+    generated: { by: 'process:template-init', at },
     staleAfter: STALE_AFTER_COURSE_2026_27,
     sources: [...sources],
   };

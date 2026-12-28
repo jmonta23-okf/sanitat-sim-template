@@ -5,7 +5,7 @@ Instruccions compactes per a qualsevol agent (humà o IA) que treballi en aquest
 ## Entorn
 
 - **Requisit del projecte:** Node `>= 20.19` (recomanat `>= 22.12 LTS`).
-- **Repositori:** el clon de `jmonta23-okf/sanitat-sim-template` (no fer `git init` dins d'un vault: el repo propi és aquest).
+- **Repositori:** el clon de `jmonta23-okf/sanitat-sim-template` (aquest és el repo propi; no versionar-lo dins de cap altre repositori).
 - **Variables:** `VITE_TEACHER_PIN` (PIN del panell docent; per defecte `1234`; bloqueig d'UX, no seguretat) i `VITE_DEV_MODE` (`false`). Es documenten aquí i al `README.md`; **no cal fitxer `.env.example`** i `.env*` és al `.gitignore`.
 
 ## Comandes
@@ -34,8 +34,8 @@ Una tasca està feta quan:
 
 - Repositori oficial: <https://github.com/jmonta23-okf/sanitat-sim-template> (branca `main`).
 - Canvis en branca pròpia + PR amb descripció del què i el perquè; CI (`.github/workflows/ci.yml`) ha de passar (Node 22: `npm ci`, `tsc -b`, `lint`, `test`, `build`).
-- **Mai** fer `git push` a remotes no autoritzades ni reescriure la remota de `/opt/data` sense ordre explícita.
-- Issues per a bugs/idees; Discussions per a debat pedagògic.
+- **Mai** fer `git push` a remotes no autoritzades ni reescriure la remota del repositori sense ordre explícita.
+- Issues per a bugs i idees.
 
 ## Regla anti-al·lucinació (obligatòria)
 
@@ -59,26 +59,22 @@ Una tasca està feta quan:
 - L'evidència i les insígnies són **motors purs** (`src/lib/evidence.ts`, `src/lib/badges.ts`) i s'alimenten només de `actionLogs` reals.
 - El Service Worker no és un fitxer manual: el genera `sanitatSimServiceWorker()` a `vite.config.ts` en `closeBundle`.
 - Tipografies del sistema (sense Google Fonts) i manifest amb icones `any` i `maskable`; cap petició externa.
-- La identitat del simulador viu només a `src/config/simulatorConfig.ts`: no hardcodegis noms de simulador en components.
+- La identitat del simulador viu només a `src/config/simulatorConfig.ts` i els continguts a `src/content/`: no hardcodegis noms ni casos en components.
+- **Cap sigla interna (OIA-xx, MIAE, OKF) a les pantalles de l'alumnat**: el llenguatge ha de ser clar; el detall normatiu viu a `NOTICE.md`, `LicenseFooter` i `docs/`.
+- Els registres d'activitat passen per `logAction()` amb `eventType`, `caseId`, `isRetry` i `startedAt`; la precisió i els errors només es calculen sobre `graded_attempt`.
+- Les insígnies exigeixen `caseId` diferents; les Línies Vermelles i els intents es desen a `attemptStore` (persistents entre pestanyes i recàrregues).
+- El Pànic RGPD **no** esborra les cachés de l'app-shell del Service Worker (`<prefix>-*`): l'app ha de continuar funcionant offline.
 
 ## Mapa ràpid
 
 | Camí | Què hi ha |
 |:-----|:----------|
-| `src/config/simulatorConfig.ts` | Fitxer únic d'adaptació (identitat, mòduls, glossari, referències) |
+| `src/config/simulatorConfig.ts` | Configuració (identitat, marc curricular, mòduls, PIN) |
+| `src/content/` | Continguts d'exemple: `cases.ts`, `glossary.ts`, `references.ts`, `documentation.ts` |
 | `src/App.tsx` | Shell, navegació per vista, modals, gate de perfil |
-| `src/lib/` | `exportSchema` (zod), `panicRgpd`, `reflection`, `db` (Dexie), `evidence`, `badges`, `glossarySearch`, `studentCode`, `teacherSession` |
+| `src/lib/` | `exportSchema` (zod), `analytics` (intents vs esdeveniments), `actionLogger`, `attemptStore`, `panicRgpd`, `reflection`, `db` (Dexie), `evidence`, `badges`, `glossarySearch`, `glossaryAnki`, `okfGovernance`, `customCasesSchema`, `customCasesStore`, `aiAuditEngine`, `studentCode`, `teacherSession` |
 | `src/components/` | `auth/`, `rgpd/`, `shared/` |
 | `src/modules/` | Mòduls funcionals (`demo/` d'exemple, `teacher/` panell docent) |
 | `docs/` | `OKF_NODE_TEMPLATE.md` (node OKF + matriu de 5 criteris), `SESSION_LOG.md` |
 | `NOTICE.md` | Art. 50 RIA, RGPD, art. 32 TRLPI |
 
----
-
-## Nota opcional per a l'entorn privat de l'autor
-
-> Només per a l'entorn de desenvolupament de Josep; no cal per col·laborar.
-
-- Node Linux del contenidor: `export PATH=/opt/hermes/tools/node-26.12.1-linux-arm64/bin:$PATH`
-- Ruta de treball dins el contenidor: `/opt/data/vault/sanitat-sim-template`
-- El repo propi és `jmonta23-okf/sanitat-sim-template`; el vault no s'ha de versionar a cap altre repo.

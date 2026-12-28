@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IMPORT_PENDING_BY, trustStatus } from '../okfGovernance';
+import { trustStatus } from '../okfGovernance';
 import { parseCustomCasesJson } from '../customCasesSchema';
 
 const TODAY = '2026-12-28';
@@ -36,10 +36,9 @@ describe('parseCustomCasesJson · cas vàlid', () => {
     expect(c.statements).toHaveLength(4);
     expect(c.statements[1].critical).toBe(true);
     expect(c.references.map((r) => r.id)).toEqual(['rgpd']);
-    expect(c.provenance.verified?.by).toBe(IMPORT_PENDING_BY);
-    expect(c.provenance.verified?.by.startsWith('human:')).toBe(false);
+    expect(c.provenance.verified).toBeUndefined();
     expect(c.provenance.staleAfter).toBe('2027-06-30');
-    expect(trustStatus(c.provenance, TODAY)).toBe('machine-confirmed');
+    expect(trustStatus(c.provenance, TODAY)).toBe('unverified');
   });
 
   it('accepta un sol objecte de cas i una llista directa', () => {
@@ -103,7 +102,7 @@ describe('parseCustomCasesJson · JSON invàlid o incomplet', () => {
   });
 
   it('rebutja un id que ja existeix al simulador', () => {
-    const res = parseCustomCasesJson(wrap([{ ...aiCase, id: 'exemple-cita-inventada' }]), TODAY);
+    const res = parseCustomCasesJson(wrap([{ ...aiCase, id: 'exemple-dades-alumnes' }]), TODAY);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.join(' ')).toContain('ja existeix');
   });
@@ -132,8 +131,9 @@ describe('parseCustomCasesJson · no es pot falsificar la revisió humana', () =
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     const p = res.bundle.aiAuditCases[0].provenance;
-    expect(p.verified?.by).toBe(IMPORT_PENDING_BY);
-    expect(p.verified?.by.startsWith('human:')).toBe(false);
+    expect(p.verified).toBeUndefined();
+    expect(p.generated.by.startsWith('process:')).toBe(true);
     expect(p.staleAfter).toBe('2027-06-30');
+    expect(trustStatus(p, TODAY)).toBe('unverified');
   });
 });
