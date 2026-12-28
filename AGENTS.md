@@ -67,7 +67,8 @@ Una tasca està feta quan:
 - **Pànic alumne vs global:** `executeStudentPanic(studentId)` esborra només les dades del codi actiu (mai els casos del docent, el mapa àlies↔NIA ni altres alumnes); `executePanicRgpd()` (esborrat total) només s'ofereix dins del panell docent.
 - **No fiar de `human:` extern:** les revisions d'un `ClassroomPack` es marquen `declared:` (`declared-in-pack`); només `reviewCustomCase` local atorga `human:` («✓ Validat docent»).
 - **Service Worker:** precachejar `'/'` i mai `'/index.html'` (Cloudflare el redirigeix); el fallback de navegació refà les respostes `redirected`.
-- **`modules[]` i `curriculumFramework`:** avui `curriculumFramework` només canvia les etiquetes del peu/docs; la navegació dinàmica des de `modules[]` arriba al Sprint B.
+- **`modules[]` i `curriculumFramework`:** la navegació, les rutes hash, les restriccions `allowedRoles` i el títol de vista surten de `modules[]` (`App.tsx`); `curriculumFramework` canvia les etiquetes del marc curricular al peu i als docs.
+- **E2E:** `tests/e2e/` és Playwright (exclòs de Vitest a `vitest.config.ts`); el servidor `scripts/serve-dist.mjs` simula `308 /index.html → /` de Cloudflare. No podeu fer servir `data-testid` decoratius sense mantenir-los als tests.
 
 ## Mapa ràpid
 

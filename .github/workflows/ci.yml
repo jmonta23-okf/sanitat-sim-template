@@ -40,3 +40,9 @@ jobs:
 
       - name: Verifica un simulador derivat (personalització)
         run: npm run verify:derivative
+
+      - name: Instal·la Chromium per a Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests E2E (Playwright)
+        run: npm run test:e2e

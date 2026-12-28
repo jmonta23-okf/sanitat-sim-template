@@ -11,7 +11,7 @@
  *  · BOE-A-2018-16673 (LOPDGDD, BOE núm. 294, 6.12.2018)
  */
 
-import type { OfficialReference } from '../config/simulatorConfig';
+import type { OfficialReference } from '../types/simulator';
 
 export const contentReferences: readonly OfficialReference[] = [
   {

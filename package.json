@@ -1,7 +1,7 @@
 {
   "name": "sanitat-sim-template",
   "private": true,
-  "version": "1.2.1",
+  "version": "1.3.0",
   "description": "Plantilla de simulador web local per a formació sanitària (React 19 + Vite 8 + Tailwind 4 + Dexie + Zod), offline-first i RGPD per disseny.",
   "license": "GPL-3.0-only",
   "type": "module",
@@ -20,7 +20,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "verify:derivative": "node scripts/verify-derivative.mjs"
+    "verify:derivative": "node scripts/verify-derivative.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "dexie": "^4.4.2",
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.0",
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",

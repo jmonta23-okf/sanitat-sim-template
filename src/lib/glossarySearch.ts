@@ -6,7 +6,7 @@
  * definicions i els equivalents en castellà/anglès.
  */
 
-import type { GlossaryTerm } from '../config/simulatorConfig';
+import type { GlossaryTerm } from '../types/simulator';
 
 /** Minúscules, sense accents ni espais sobrants. */
 export function normalizeSearchText(value: string): string {

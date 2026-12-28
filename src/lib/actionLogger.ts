@@ -8,6 +8,7 @@
 import { db, type LogRow } from './db';
 import { nowMs } from './clock';
 import { SYSTEM_ACTIONS, type EventType } from './analytics';
+import { findModule } from './curriculum';
 
 export interface LogActionInput {
   studentId: string;
@@ -18,6 +19,10 @@ export interface LogActionInput {
   isError?: boolean;
   isRetry?: boolean;
   eventType?: EventType;
+  /** Etiquetes curriculars (per defecte, les `raTags` del mòdul). */
+  curriculumTags?: string[];
+  /** Identificador d'origen (sessions fusionades). */
+  origin?: string;
   /** Instant d'inici (ms) des del qual es mesura la durada. */
   startedAt?: number;
 }
@@ -32,6 +37,8 @@ export async function logAction(input: LogActionInput): Promise<LogRow> {
   const now = nowMs();
   const eventType: EventType =
     input.eventType ?? (SYSTEM_ACTIONS.includes(input.action) ? 'system_event' : 'graded_attempt');
+  const tags =
+    input.curriculumTags ?? findModule(input.moduleId)?.raTags ?? [];
   const entry: LogRow = {
     studentId: input.studentId,
     moduleId: input.moduleId,
@@ -39,6 +46,8 @@ export async function logAction(input: LogActionInput): Promise<LogRow> {
     timestamp: new Date(now).toISOString(),
     eventType,
     ...(input.caseId ? { caseId: input.caseId } : {}),
+    ...(tags.length > 0 ? { curriculumTags: [...tags] } : {}),
+    ...(input.origin ? { origin: input.origin } : {}),
     ...(input.startedAt !== undefined ? { durationMs: elapsedMs(input.startedAt, now) } : {}),
     ...(input.isError !== undefined ? { isError: input.isError } : {}),
     ...(input.isRetry !== undefined ? { isRetry: input.isRetry } : {}),

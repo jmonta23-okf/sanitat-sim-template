@@ -8,12 +8,13 @@
 
 import type { FC } from 'react';
 import { Scale, ShieldCheck } from 'lucide-react';
-import { curriculumLabels, simulatorConfig } from '../../config/simulatorConfig';
+import { simulatorConfig } from '../../config/simulatorConfig';
+import { curriculumLabels } from '../../lib/curriculum';
 
 export const LicenseFooter: FC = () => {
   const labels = curriculumLabels();
   return (
-    <footer className="mt-6 space-y-2 border-t border-slate-200 pt-3 text-[11px] leading-relaxed text-slate-400">
+    <footer className="mt-6 space-y-2 border-t border-slate-200 pt-3 text-xs leading-relaxed text-slate-600">
       <p>
         <strong className="text-slate-500">{simulatorConfig.name}</strong> v{simulatorConfig.version} ·{' '}
         {simulatorConfig.cycle} · Marc curricular {simulatorConfig.curriculumFramework} ({labels.unit}{' '}

@@ -10,6 +10,7 @@
 import type { ActionLog } from './exportSchema';
 import type { EvidenceSummary } from './evidence';
 import { gradableLogs, summarizeAttempts } from './analytics';
+import { SAMPLE_AI_AUDIT_CASES } from './aiAuditEngine';
 
 export type BadgeId = 'first-evidence' | 'precision' | 'persistence' | 'reflection';
 
@@ -24,10 +25,17 @@ export interface BadgeStatus extends BadgeDefinition {
   unlocked: boolean;
 }
 
-/** Nombre mínim de casos diferents per a la precisió. */
-export const PRECISION_MIN_CASES = 3;
-/** Nombre mínim de casos diferents per a la constància. */
-export const PERSISTENCE_MIN_CASES = 3;
+/** Nombre de casos d'exemple disponibles (mai menys d'1). */
+const AVAILABLE_CASES = Math.max(1, SAMPLE_AI_AUDIT_CASES.length);
+
+/**
+ * Nombre mínim de casos diferents per a la precisió: 3, ajustat al nombre de
+ * casos disponibles perquè totes les insígnies es puguin assolir sense
+ * importar casos externs.
+ */
+export const PRECISION_MIN_CASES = Math.min(3, AVAILABLE_CASES);
+/** Nombre mínim de casos diferents per a la constància (ajustat als disponibles). */
+export const PERSISTENCE_MIN_CASES = Math.min(3, AVAILABLE_CASES);
 
 export const BADGES: readonly BadgeDefinition[] = [
   {
@@ -40,13 +48,13 @@ export const BADGES: readonly BadgeDefinition[] = [
     id: 'precision',
     icon: '🎯',
     title: 'Precisió',
-    description: `Tres casos diferents o més amb el 100 % d’encert i cap Línia Vermella (llindar: ${PRECISION_MIN_CASES} casos).`,
+    description: `${PRECISION_MIN_CASES} cas(os) diferent(s) o més amb el 100 % d’encert i cap Línia Vermella (llindar: ${PRECISION_MIN_CASES}).`,
   },
   {
     id: 'persistence',
     icon: '🔁',
     title: 'Constància',
-    description: `Tres casos diferents o més treballats (llindar: ${PERSISTENCE_MIN_CASES} casos diferents).`,
+    description: `${PERSISTENCE_MIN_CASES} cas(os) diferent(s) o més treballats (llindar: ${PERSISTENCE_MIN_CASES} casos diferents).`,
   },
   {
     id: 'reflection',

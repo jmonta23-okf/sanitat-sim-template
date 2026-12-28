@@ -12,10 +12,17 @@ import type { ActionLog } from '../exportSchema';
 const sample: AiAuditCase = SAMPLE_AI_AUDIT_CASES[0];
 
 describe('cas d’exemple genèric', () => {
-  it('n’hi ha exactament 1 (plantilla substituïble)', () => {
-    expect(SAMPLE_AI_AUDIT_CASES).toHaveLength(1);
-    expect(sample.id.length).toBeGreaterThan(0);
-    expect(sample.title.length).toBeGreaterThan(5);
+  it('n’hi ha 3 casos coherents de privadesa (ampliables/substituïbles)', () => {
+    expect(SAMPLE_AI_AUDIT_CASES.length).toBeGreaterThanOrEqual(1);
+    for (const c of SAMPLE_AI_AUDIT_CASES) {
+      expect(c.id.length).toBeGreaterThan(0);
+      expect(c.title.length).toBeGreaterThan(5);
+      expect(c.statements).toHaveLength(4);
+      const falseCount = c.statements.filter((st) => st.isFalse).length;
+      expect(falseCount).toBeGreaterThanOrEqual(1);
+      expect(falseCount).toBeLessThanOrEqual(2);
+      expect(c.references.length).toBeGreaterThanOrEqual(1);
+    }
   });
 
   it('té 4 afirmacions amb 1–2 falses, explicacions i fonts oficials', () => {
@@ -112,10 +119,13 @@ describe('evaluateAiAudit', () => {
 });
 
 describe('evaluateAiAuditSession', () => {
-  it('amb el cas d’exemple superat i cap LV → passed', () => {
-    const res = evaluateAiAuditSession({ [sample.id]: { passed: true, redLine: false } });
+  it('amb tots els casos d’exemple superats i cap LV → passed', () => {
+    const results = Object.fromEntries(
+      SAMPLE_AI_AUDIT_CASES.map((c) => [c.id, { passed: true, redLine: false }])
+    );
+    const res = evaluateAiAuditSession(results);
     expect(res.passed).toBe(true);
-    expect(res.passedCases).toBe(1);
+    expect(res.passedCases).toBe(SAMPLE_AI_AUDIT_CASES.length);
     expect(res.redLineCases).toEqual([]);
   });
 

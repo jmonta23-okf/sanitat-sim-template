@@ -7,7 +7,8 @@
  * `simulatorConfig.id`. Cap dependència externa.
  */
 
-import { simulatorConfig, type GlossaryTerm } from '../config/simulatorConfig';
+import { simulatorConfig } from '../config/simulatorConfig';
+import type { GlossaryTerm } from '../types/simulator';
 
 export const ANKI_FILENAME = `${simulatorConfig.id}-glossari-anki.tsv`;
 

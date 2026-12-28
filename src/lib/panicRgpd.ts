@@ -15,8 +15,9 @@
  * L'entorn es pot injectar (`PanicEnv`) per testar-ho amb mocks.
  */
 
-import { STORAGE_PREFIX, simulatorConfig } from '../config/simulatorConfig';
+import { STORAGE_PREFIX } from '../config/simulatorConfig';
 import { attemptStorageKey } from './attemptStore';
+import { auditProgressKey } from './auditProgress';
 import { db } from './db';
 import { reflectionKey } from './reflection';
 
@@ -193,10 +194,12 @@ export function defaultStudentPanicEnv(studentId: string): StudentPanicEnv {
       if (id) {
         ls.removeItem(reflectionKey(id));
         ls.removeItem(attemptStorageKey(id));
+        ls.removeItem(auditProgressKey(id));
       }
       // Perfil d'alumne actiu (els casos del docent i el mapa NIA viuen en altres claus).
       ls.removeItem(`${STORAGE_PREFIX}-auth`);
-      ls.removeItem(`${STORAGE_PREFIX}:classroom-pack:${simulatorConfig.id}`);
+      // El paquet d'aula es CONSERVA en un pànic individual: en un ordinador
+      // compartit el següent alumne el necessita (es treu amb «Neteja el paquet carregat»).
     },
   };
 }

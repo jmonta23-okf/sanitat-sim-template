@@ -6,9 +6,9 @@
 
 Aquesta plantilla **no és un simulador acabat**: és un **punt de partida** (sessió i rols, pànic RGPD, exportació zod pseudonimitzada, panell docent, documentació accessible, flashcards + Anki, PWA amb Service Worker autogenerat) amb una **pàgina d'exemple**, un **motor genèric «Audita la IA»** i importador local de casos. El codi de la capa comuna és reutilitzable; **els continguts són d'exemple i s'han de substituir** pels del cicle.
 
-La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`). Avui aquest camp **personalitza el marc curricular mostrat al peu i a la documentació** (etiquetes de `curriculumLabels()`); la resta de la capa comuna és agnòstica.
+La plantilla suporta **tant LOE (MP / RA / CA) com LOGSE (Crèdits / OT / IA)** amb el camp `curriculumFramework` de `simulatorConfig.ts` (vegeu `docs/adr/0002-marc-curricular-configurable.md`). Aquest camp **personalitza el marc curricular mostrat al peu i a la documentació** (etiquetes de `curriculumLabels()`); la resta de la capa comuna és agnòstica.
 
-> **Honestedat de l'estat actual (v1.2.1):** la navegació i les rutes de la plantilla encara són les fixes de la capa comuna (`demo`, `audit-ai`, `teacher`); `modules[]` ja descriu les àrees (id, etiqueta, descripció, ruta, rols, `raTags`) però la generació dinàmica de mòduls i rutes a partir d'aquest array arriba al **Sprint B**. Igualment, `curriculumFramework` avui només canvia les etiquetes mostrades.
+> **Navegació dinàmica (v1.3.0):** la barra de navegació, les rutes (`#/demo`, `#/audita-la-ia`, `#/resum`, `#/teacher`…), les restriccions `allowedRoles` i el títol de cada vista es generen a partir de `simulatorConfig.modules[]` (vegeu `App.tsx`). Un mòdul sense vista associada es mostra amb un avís clar. `curriculumFramework` personalitza les etiquetes del marc curricular al peu i a la documentació.
 
 ### Dos perfils, dues feines
 
@@ -43,11 +43,11 @@ La configuració viu a `simulatorConfig.ts` i els continguts a `src/content/` (`
 | `dataReferenceDate` | Data de revisió de dades (`YYYY-MM-DD`) |
 | `repoUrl`, `demoUrl` | URL del repositori i de la demo publicada |
 | `okfNodeId` | Node OKF del simulador (p. ex. `<CICLE>-SIM-01`) |
-| `modules[]` | Metadades de les àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags` (al Sprint B governaran dinàmicament rutes i navegació; avui les vistes de la capa comuna són fixes) |
+| `modules[]` | Àrees del simulador: `id`, `label`, `description`, `route`, `allowedRoles`, `raTags`. Governen dinàmicament la navegació, les rutes (hash), les restriccions de rol i el títol de la vista |
 | `glossaryTerms[]` | Es carrega de `src/content/glossary.ts` (termes amb definició i equivalents opcionals) |
 | `sampleReferences[]` | Es carrega de `src/content/references.ts` (fonts oficials amb URL https) |
 | `defaultTeacherPinFallback` | PIN docent per defecte (`'1234'`; es pot sobreescriure amb `VITE_TEACHER_PIN`) |
-| `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); avui personalitza les etiquetes del peu i la documentació via `curriculumLabels()` |
+| `curriculumFramework` | `'LOE'` (MP/RA/CA) o `'LOGSE'` (Crèdits/OT/IA); personalitza les etiquetes del peu i la documentació via `curriculumLabels()` |
 
 També actualitza `public/manifest.json`, `index.html` (títol i descripció) i el camp `name` de `wrangler.jsonc`.
 
@@ -102,7 +102,8 @@ npm run preview        # serveix dist/
 | `npm run preview` | Serveix `dist/` |
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
-| `npm test` | Vitest (10 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`) |
+| `npm test` | Vitest (14 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`) |
+| `npm run test:e2e` | Playwright (Chromium): `tests/e2e/classroom.spec.ts` amb servidor local que simula la redirecció `308 /index.html → /` de Cloudflare; flux complet docent → alumne, offline i Pànic. En local dins Docker: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome npm run test:e2e` |
 | `npm run test:watch` | Vitest en mode watch |
 | `npm run verify:derivative` | Copia el projecte a un directori temporal, hi sobreescriu `simulatorConfig.ts` i `src/content/` amb un derivat fictici (`tes-pilot`) i hi executa `tsc -b`, `vitest run` i `vite build` (al CI demostra que personalitzar no trenca res) |
 
@@ -166,7 +167,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 
 ## Qualitat
 
-`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` · `npm run build` · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build`, amb `contents: read`).
+`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 14 fitxers · 160 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
 
 El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no arrossegui restes d'altres simuladors anteriors, dominis escolars, IPs internes de xarxa local ni peticions a Google Fonts.
 
@@ -178,6 +179,15 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
 
-**Versió:** v1.2.1 (2026-12-28) — Sprint A: rigor legal (RGPD art. 5.1.a/c/f i 6, LOPDGDD art. 5), SW amb precache `'/'`, revisió humana amb vista completa del cas, fonts pròpies, `declared-in-pack`, pseudonimització honesta, CSV sense NIA per defecte i Pànic alumne/docent separat.
+**Versió:** v1.3.0 (2026-12-28) — Sprint B: 8 bugs funcionals corregits (precisió `—` amb 0 intents, fusió de col·lisions amb origen, parser CSV RFC-4180, pseudonimització estricta, insígnies assolibles, progrés persistent d'«Audita la IA», Línia Vermella estricta, sessions docent a `sessionStorage`), navegació dinàmica des de `modules[]`, activitat procedimental real de 4 passos, `curriculumTags` traçables, accessibilitat AA (text ≥ 12 px, contrast, focus trap) i Playwright E2E.
+
+### Sprint B · resum funcional
+
+- **CSV i dades:** precisió `—` si un mòdul té 0 intents avaluables; col·lisió de fitxers del mateix codi → fusió de logs amb `origin` i avís visible; parser CSV quote-aware (respecta `;`, `,` i salts de línia dins cometes i `""`); columna `Etiquetes` amb els `curriculumTags`.
+- **Pseudonimització estricta:** `studentCode.ts` rebutja DNI/NIE (`12345678Z`, `12345678-Z`, `X1234567L`), noms amb punts o espais (`Maria.Garcia`, `Joan Marti`) i codis sense dígit; accepta `A01`, `HBD01`, `G205`.
+- **Aprenentatge:** 3 casos d'exemple de privadesa (totes les insígnies assolibles sense casos externs, llindar ajustat als casos disponibles); progrés d'«Audita la IA» persistent per alumne; una Línia Vermella només es resol amb un intent 100 % correcte; activitat procedimental de 4 passos (*bretxa de dades*) amb durada real, feedback i `raTags`.
+- **Docent:** sessions importades a `sessionStorage` (sobreviuen a F5, es tanquen amb la pestanya); desglossament per etiqueta curricular al panell; CSV agregat amb `Etiquetes` i NIA opt-in.
+- **Accessibilitat:** cap text < `12px` (`text-xs`), `text-slate-400` → `text-slate-600`, focus trap real (`Tab`/`Shift+Tab`) a `useDialogA11y`.
+- **E2E:** Playwright amb el servidor simulant Cloudflare (`308 /index.html → /`), primera visita sense autorecàrrega del SW, pseudonimització, flux complet docent→alumne, Línia Vermella persistent, CSV segur i Pànic alumne en offline.
 
 **Autor:** Josep Montañà Piqué

@@ -10,7 +10,7 @@
  * cas del teu cicle). Cap IA s'executa en temps real (OIA-29).
  */
 
-import type { OfficialReference } from '../config/simulatorConfig';
+import type { OfficialReference } from '../types/simulator';
 import { contentAiAuditCases } from '../content/cases';
 import type { OkfProvenance } from './okfGovernance';
 
@@ -150,6 +150,14 @@ export function mergeAiAuditCases(
     for (const c of list) byId.set(c.id, c);
   }
   return [...byId.values()];
+}
+
+/** Cert si un cas es pot donar per superat segons l'estat de Línia Vermella. */
+export function isCaseResolved(
+  wasActiveRedLine: boolean,
+  evaluation: Pick<AiAuditEvaluation, 'passed' | 'score'>
+): boolean {
+  return wasActiveRedLine ? evaluation.passed && evaluation.score === 100 : evaluation.passed;
 }
 
 /** Etiqueta llegible d'una categoria d'error. */

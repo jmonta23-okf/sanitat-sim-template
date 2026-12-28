@@ -47,57 +47,12 @@ function runStep(label, command, args, cwd) {
 
 const derivativeConfig = `/**
  * simulatorConfig.ts — DERIVAT FICTICI (tes-pilot) generat per verify-derivative.mjs.
+ * Només dades: els tipus són a src/types/simulator.ts i els helpers a src/lib/curriculum.ts.
  */
 
 import { contentGlossary } from '../content/glossary';
 import { contentReferences } from '../content/references';
-
-export type SimulatorRole = 'student_year1' | 'student_year2' | 'teacher';
-
-export interface SimulatorModuleConfig {
-  id: string;
-  label: string;
-  description: string;
-  route: string;
-  allowedRoles: SimulatorRole[];
-  raTags: string[];
-}
-
-export interface GlossaryTerm {
-  ca: string;
-  es?: string;
-  en?: string;
-  definition: string;
-}
-
-export interface OfficialReference {
-  id: string;
-  title: string;
-  publisher: string;
-  year: string;
-  url?: string;
-  note?: string;
-}
-
-export interface SimulatorConfig {
-  id: string;
-  name: string;
-  shortName: string;
-  version: string;
-  cycle: string;
-  cycleCode: string;
-  legalFramework: string;
-  normativeReference: string;
-  dataReferenceDate: string;
-  repoUrl: string;
-  demoUrl: string;
-  okfNodeId: string;
-  modules: SimulatorModuleConfig[];
-  glossaryTerms: GlossaryTerm[];
-  sampleReferences: OfficialReference[];
-  defaultTeacherPinFallback: string;
-  curriculumFramework: 'LOE' | 'LOGSE';
-}
+import type { SimulatorConfig } from '../types/simulator';
 
 export const STORAGE_PREFIX = 'tes-pilot';
 
@@ -132,6 +87,14 @@ export const simulatorConfig: SimulatorConfig = {
       raTags: ['RA2'],
     },
     {
+      id: 'debrief',
+      label: 'Resum i exportació',
+      description: 'Resum i exportació del derivat fictici TES.',
+      route: '/resum',
+      allowedRoles: ['student_year1', 'student_year2'],
+      raTags: ['RA2'],
+    },
+    {
       id: 'teacher',
       label: 'Panell docent',
       description: 'Panell docent del derivat fictici TES.',
@@ -145,89 +108,9 @@ export const simulatorConfig: SimulatorConfig = {
   defaultTeacherPinFallback: '9876',
   curriculumFramework: 'LOE',
 };
-
-export const CURRICULUM_LABELS: Record<
-  'LOE' | 'LOGSE',
-  { unit: string; outcome: string; criteria: string }
-> = {
-  LOE: { unit: 'Mòdul', outcome: 'RA', criteria: 'CA' },
-  LOGSE: { unit: 'Crèdit', outcome: 'OT', criteria: 'IA' },
-};
-
-export function curriculumLabelsFor(framework: 'LOE' | 'LOGSE'): {
-  unit: string;
-  outcome: string;
-  criteria: string;
-} {
-  return CURRICULUM_LABELS[framework];
-}
-
-export function curriculumLabels(): { unit: string; outcome: string; criteria: string } {
-  return curriculumLabelsFor(simulatorConfig.curriculumFramework);
-}
-
-export function validateSimulatorConfig(cfg: SimulatorConfig): string[] {
-  const errors: string[] = [];
-  const required: (keyof SimulatorConfig)[] = [
-    'id',
-    'name',
-    'shortName',
-    'version',
-    'cycle',
-    'cycleCode',
-    'legalFramework',
-    'normativeReference',
-    'dataReferenceDate',
-    'repoUrl',
-    'demoUrl',
-    'okfNodeId',
-    'defaultTeacherPinFallback',
-  ];
-  for (const key of required) {
-    const value = cfg[key];
-    if (typeof value !== 'string' || value.trim().length === 0) errors.push(key + ': buit');
-  }
-  if (!/^[a-z0-9-]+$/.test(cfg.id)) errors.push('id: format');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(cfg.dataReferenceDate)) errors.push('dataReferenceDate');
-  if (!cfg.repoUrl.startsWith('https://')) errors.push('repoUrl');
-  if (!cfg.demoUrl.startsWith('https://')) errors.push('demoUrl');
-  if (cfg.defaultTeacherPinFallback.trim().length < 4) errors.push('defaultTeacherPinFallback');
-  if (!['LOE', 'LOGSE'].includes(cfg.curriculumFramework)) errors.push('curriculumFramework');
-  if (cfg.modules.length === 0) errors.push('modules');
-  for (const mod of cfg.modules) {
-    if (!mod.id || !mod.label || !mod.route.startsWith('/') || mod.allowedRoles.length === 0) {
-      errors.push('modules:' + mod.id);
-    }
-  }
-  if (cfg.glossaryTerms.length === 0) errors.push('glossaryTerms');
-  for (const term of cfg.glossaryTerms) {
-    if (!term.ca || term.definition.trim().length < 10) errors.push('glossaryTerms:' + term.ca);
-  }
-  if (cfg.sampleReferences.length === 0) errors.push('sampleReferences');
-  for (const ref of cfg.sampleReferences) {
-    if (!ref.id || !ref.title || !ref.url || !ref.url.startsWith('https://')) {
-      errors.push('sampleReferences:' + ref.id);
-    }
-  }
-  return errors;
-}
-
-export function findModule(moduleId: string): SimulatorModuleConfig | undefined {
-  return simulatorConfig.modules.find((m) => m.id === moduleId);
-}
-
-export function getReference(refId: string): OfficialReference | undefined {
-  return simulatorConfig.sampleReferences.find((r) => r.id === refId);
-}
-
-export function getReferences(refIds: readonly string[]): OfficialReference[] {
-  return refIds
-    .map((id) => getReference(id))
-    .filter((ref): ref is OfficialReference => ref !== undefined);
-}
 `;
 
-const derivativeReferences = `import type { OfficialReference } from '../config/simulatorConfig';
+const derivativeReferences = `import type { OfficialReference } from '../types/simulator';
 
 export const contentReferences: readonly OfficialReference[] = [
   {
@@ -248,7 +131,7 @@ export const contentReferences: readonly OfficialReference[] = [
 ];
 `;
 
-const derivativeGlossary = `import type { GlossaryTerm } from '../config/simulatorConfig';
+const derivativeGlossary = `import type { GlossaryTerm } from '../types/simulator';
 
 export const contentGlossary: readonly GlossaryTerm[] = [
   {

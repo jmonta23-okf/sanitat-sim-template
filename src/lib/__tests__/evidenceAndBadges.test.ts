@@ -8,6 +8,7 @@ import {
   evaluateBadges,
   getBadgeStatuses,
 } from '../badges';
+import { SAMPLE_AI_AUDIT_CASES } from '../aiAuditEngine';
 
 const MODULES: ModuleDescriptor[] = [
   { id: 'demo', label: 'Activitat d’exemple' },
@@ -125,7 +126,7 @@ describe('evaluateBadges', () => {
       hasReflection: false,
     });
     expect(unlocked['first-evidence']).toBe(true);
-    expect(unlocked.persistence).toBe(false);
+    if (PERSISTENCE_MIN_CASES > 1) expect(unlocked.persistence).toBe(false);
     expect(unlocked.reflection).toBe(false);
   });
 
@@ -192,8 +193,8 @@ describe('evaluateBadges', () => {
       logs: repeated,
       hasReflection: false,
     });
-    expect(unlocked.precision).toBe(false);
-    expect(unlocked.persistence).toBe(false);
+    if (PRECISION_MIN_CASES > 1) expect(unlocked.precision).toBe(false);
+    if (PERSISTENCE_MIN_CASES > 1) expect(unlocked.persistence).toBe(false);
   });
 
   it('getBadgeStatuses retorna una entrada per insígnia amb unlocked', () => {
@@ -204,5 +205,32 @@ describe('evaluateBadges', () => {
     });
     expect(statuses).toHaveLength(BADGES.length);
     expect(statuses.every((s) => typeof s.unlocked === 'boolean')).toBe(true);
+  });
+});
+
+describe('insígnies assolibles amb el contingut d’exemple', () => {
+  it('totes les insígnies es desbloquegen sense importar cap cas extern', () => {
+    const logs: ActionLog[] = SAMPLE_AI_AUDIT_CASES.map((c, i) =>
+      log({
+        moduleId: 'audit-ai',
+        action: 'ai_audit_case',
+        caseId: c.id,
+        timestamp: `2026-12-01T10:${String(i).padStart(2, '0')}:00.000Z`,
+      })
+    );
+    const unlocked = evaluateBadges({
+      evidence: computeEvidence(logs, MODULES),
+      logs,
+      hasReflection: true,
+    });
+    expect(unlocked['first-evidence']).toBe(true);
+    expect(unlocked.precision).toBe(true);
+    expect(unlocked.persistence).toBe(true);
+    expect(unlocked.reflection).toBe(true);
+  });
+
+  it('el llindar s’ajusta quan hi ha menys casos disponibles', () => {
+    expect(PRECISION_MIN_CASES).toBeLessThanOrEqual(SAMPLE_AI_AUDIT_CASES.length);
+    expect(PERSISTENCE_MIN_CASES).toBeLessThanOrEqual(SAMPLE_AI_AUDIT_CASES.length);
   });
 });

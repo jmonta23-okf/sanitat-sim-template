@@ -108,6 +108,8 @@ describe('Pànic de l’alumne actiu vs Pànic global del docent', () => {
     expect(data.has(reflectionKey('A02'))).toBe(true);
     expect(data.has(`${simulatorConfig.id}:custom-cases`)).toBe(true);
     expect(data.has(`${STORAGE_PREFIX}:alias-nia`)).toBe(true);
+    // El classroom-pack es conserva en un pànic individual (ordinador compartit).
+    expect(data.has(`${STORAGE_PREFIX}:classroom-pack:${simulatorConfig.id}`)).toBe(true);
     vi.unstubAllGlobals();
   });
 

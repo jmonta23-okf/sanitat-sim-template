@@ -139,7 +139,7 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                         l’aplicació es conserva perquè puguis continuar treballant sense xarxa.
                       </li>
                     </ul>
-                    <p className="text-[11px] font-semibold text-amber-800">
+                    <p className="text-xs font-semibold text-amber-800">
                       En equips compartits es recomana un perfil de navegador per alumne; aquest
                       esborrat total és només per al docent.
                     </p>
@@ -153,18 +153,18 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                       </li>
                       <li>La seva reflexió metacognitiva, els seus intents i el seu perfil d’alumne.</li>
                     </ul>
-                    <p className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-[11px] text-emerald-900">
+                    <p className="rounded-md border border-emerald-200 bg-emerald-50 p-2 text-xs text-emerald-900">
                       <strong>No s’esborra:</strong> els casos personalitzats del docent, el mapa
                       àlies↔NIA, les dades d’altres alumnes ni la còpia offline de l’aplicació
                       {' '}(Service Worker), que es conserva per continuar treballant sense xarxa.
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-xs text-slate-500">
                       En equips compartits es recomana un perfil de navegador per alumne; el docent
                       pot fer l’esborrat total des del seu panell.
                     </p>
                   </>
                 )}
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   Aquesta acció no es pot desfer: el simulador et tornarà a demanar el codi d’alumne.
                 </p>
 
@@ -197,7 +197,7 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                 </p>
                 <label
                   htmlFor="panic-confirm"
-                  className="block text-[11px] font-bold text-slate-500 uppercase"
+                  className="block text-xs font-bold text-slate-500 uppercase"
                 >
                   Confirmació
                 </label>
@@ -215,7 +215,7 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
                 />
 
                 {error && (
-                  <p role="alert" className="text-[11px] text-red-600 font-semibold">
+                  <p role="alert" className="text-xs text-red-600 font-semibold">
                     {error}
                   </p>
                 )}

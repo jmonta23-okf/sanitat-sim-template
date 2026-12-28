@@ -26,7 +26,7 @@ export const TrustBadge: FC<TrustBadgeProps> = ({ provenance, todayIso, classNam
   const verifiedBy = provenance.verified?.by ?? 'sense verificació';
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold ${
         STYLES[status] ?? STYLES['machine-confirmed']
       } ${className}`}
       title={`Revisió docent: ${verifiedBy} · data límit de revisió: ${provenance.staleAfter}`}

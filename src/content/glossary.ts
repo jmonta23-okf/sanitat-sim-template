@@ -3,7 +3,7 @@
  * Substitueix-lo pel glossari del teu cicle.
  */
 
-import type { GlossaryTerm } from '../config/simulatorConfig';
+import type { GlossaryTerm } from '../types/simulator';
 
 export const contentGlossary: readonly GlossaryTerm[] = [
   {

@@ -5,7 +5,8 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { STORAGE_PREFIX, type SimulatorRole } from '../config/simulatorConfig';
+import { STORAGE_PREFIX } from '../config/simulatorConfig';
+import type { SimulatorRole } from '../types/simulator';
 import {
   endTeacherSession,
   isTeacherSessionActive,

@@ -182,3 +182,50 @@ credibilitat documental i blindar l’avaluació, l’offline i l’exportació 
 - `npm test` → 12 fitxers / 142 tests en verd.
 - `npm run build` → OK (`dist/` < 1 MB, `dist/sw.js` precacheja `'/'` i no `'/index.html'`).
 - Versió **1.2.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.
+
+
+---
+
+## Sessió 6 · 2026-12-28 · Sprint B (v1.3.0) — bugs funcionals, `modules[]` real, AA i Playwright
+
+**Objectiu:** tancar els 8 bugs funcionals detectats, fer real la navegació des de `modules[]`,
+complir WCAG 2.1 AA bàsic i afegir Playwright E2E al CI.
+
+### Què s'ha fet
+
+- **Bugs funcionals:** precisió `—` amb 0 intents (`exportSchema.ts`); fusió de col·lisions de
+  fitxers del mateix codi amb `origin` i avís visible (`mergePayloads` + `TeacherDashboard`);
+  parser CSV RFC-4180 quote-aware (`parseCsvRows`) usat per `parseCsvLogs` i pel CSV SAGA;
+  pseudonimització estricta (`studentCode.ts`, `sanitizeStudentId`); insígnies amb llindar
+  `Math.min(3, availableCases)` + 2 casos d'exemple nous de privadesa (3 en total, totes les
+  insígnies assolibles); progrés d'«Audita la IA» persistent (`auditProgress.ts`); Línia Vermella
+  estricta (`isCaseResolved`: només 100 % resol un cas amb LV activa); sessions del docent a
+  `sessionStorage` (`teacherSessions.ts`); `defaultStudentPanicEnv` neteja també el progrés
+  d'auditoria i **conserva** el `classroom-pack` (botó propi «Neteja el paquet carregat»).
+- **Tipus i helpers:** `src/types/simulator.ts`, `src/lib/curriculum.ts`; `simulatorConfig.ts` queda
+  com a dades pures (els derivats ja no dupliquen tipus ni lògica).
+- **Navegació dinàmica i demo real:** `App.tsx` genera nav/rutes/rols/títol des de `modules[]`
+  (mòdul `debrief` afegit); `DemoActivity` és una activitat procedimental de 4 passos (*bretxa de
+  dades*) amb durada real, feedback, `attemptStore` i `curriculumTags`; `actionLogger` adjunta els
+  `raTags` del mòdul; el panell docent mostra el desglossament per etiqueta i el CSV inclou
+  `Etiquetes`.
+- **Accessibilitat AA:** `text-[10px]`/`text-[11px]` → `text-xs`; `text-slate-400` →
+  `text-slate-600`; focus trap real (`Tab`/`Shift+Tab`) a `useDialogA11y`.
+- **Playwright E2E:** `@playwright/test` (devDependency), `playwright.config.ts`,
+  `scripts/serve-dist.mjs` (simula `308 /index.html → /`), `tests/e2e/classroom.spec.ts` (primera
+  visita sense autorecàrrega del SW, pseudonimització estricta, flux complet docent→alumne amb
+  fonts pròpies, Línia Vermella persistent, CSV segur, Pànic alumne en offline sense ERR_FAILED);
+  `vitest.config.ts` exclou `tests/e2e`; pas nou al CI.
+- **Tests nous:** `contentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers` i ampliacions a
+  `exportSchema`, `evidenceAndBadges`, `classroomWorkflow`.
+
+### Verificacions
+
+- `npx tsc -b` → 0 errors.
+- `npm run lint` → 0 errors i 0 warnings.
+- `npm test` → 14 fitxers / 160 tests en verd.
+- `npm run build` → OK (`dist/` < 1 MB).
+- `npm run verify:derivative` → OK.
+- `npm run test:e2e` → 3 tests en verd amb Chromium local
+  (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome`).
+- Versió **1.3.0** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.

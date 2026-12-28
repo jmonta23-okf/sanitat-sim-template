@@ -1,6 +1,6 @@
 import type { FC } from 'react';
 import { ExternalLink, Scale } from 'lucide-react';
-import type { OfficialReference } from '../../config/simulatorConfig';
+import type { OfficialReference } from '../../types/simulator';
 
 interface ReferenceListProps {
   references: readonly OfficialReference[];
@@ -36,7 +36,7 @@ export const ReferenceList: FC<ReferenceListProps> = ({
             ) : (
               <span className="font-semibold text-slate-700">{ref.title}</span>
             )}
-            <span className="text-slate-400">
+            <span className="text-slate-600">
               {' '}
               · {ref.publisher} {ref.year}
             </span>

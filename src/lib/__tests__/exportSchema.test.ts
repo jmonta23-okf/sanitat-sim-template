@@ -6,7 +6,10 @@ import {
   createExportPayload,
   dedupeLogs,
   dedupePayloads,
+  mergePayloads,
   meanDurationMs,
+  parseCsvLogs,
+  parseCsvRows,
   parseExportJson,
   parseExportPayload,
   sanitizeStudentId,
@@ -169,11 +172,11 @@ describe('buildAggregatedCsv', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     expect(csv).toContain('Exportat;2026-12-01T10:10:00.000Z');
     expect(csv).toContain('Alumnes;1');
-    expect(csv).toContain('Modul;Intents;Errors;Precisio_%;Temps_mitja_s');
-    expect(csv).toContain('demo;1;0;100,0;1,5');
-    expect(csv).toContain('Codi;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(csv).toContain('Modul;Etiquetes;Intents;Errors;Precisio_%;Temps_mitja_s');
+    expect(csv).toContain('demo;;1;0;100,0;1,5');
+    expect(csv).toContain('Codi;Curs;Etiquetes;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
     expect(csv).not.toContain('NIA');
-    expect(csv).toContain('A01;;1;0;0;M’ha costat la segona part;1,5');
+    expect(csv).toContain('A01;;;1;0;0;M’ha costat la segona part;1,5');
     expect(csv.split('\r\n').length).toBeGreaterThan(5);
   });
 
@@ -187,8 +190,8 @@ describe('buildAggregatedCsv', () => {
       niaByAlias: { A01: 'NIA-001' },
       includeNia: true,
     });
-    expect(csv).toContain('Codi;NIA;Curs;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
-    expect(csv).toContain('A01;NIA-001;1r curs;1;0;0;;1,5');
+    expect(csv).toContain('Codi;NIA;Curs;Etiquetes;Intents;Errors;Reintents;Reflexio;Temps_mitja_s');
+    expect(csv).toContain('A01;NIA-001;1r curs;;1;0;0;;1,5');
   });
 
   it('deixa el temps mitjà buit si cap log no porta durationMs', () => {
@@ -204,8 +207,8 @@ describe('buildAggregatedCsv', () => {
       ],
     });
     const csv = buildAggregatedCsv([payload]);
-    expect(csv).toContain('demo;1;0;100,0;');
-    expect(csv).toContain('A02;;1;0;0;;');
+    expect(csv).toContain('demo;;1;0;100,0;');
+    expect(csv).toContain('A02;;;1;0;0;;');
   });
 });
 
@@ -217,8 +220,107 @@ describe('utilitats numèriques', () => {
     expect(meanDurationMs([noDuration])).toBeNull();
   });
 
-  it('sanitizeStudentId normalitza accents, espais i majúscules', () => {
-    expect(sanitizeStudentId('  maria josé  ')).toBe('MARIA_JOSE');
+  it('sanitizeStudentId accepta codis pseudonimitzats i rebutja noms i DNI/NIE', () => {
+    expect(sanitizeStudentId(' a01 ')).toBe('A01');
+    expect(sanitizeStudentId('hbd01')).toBe('HBD01');
+    expect(sanitizeStudentId('G205')).toBe('G205');
+    expect(sanitizeStudentId('12345678Z')).toBe('');
+    expect(sanitizeStudentId('12345678-Z')).toBe('');
+    expect(sanitizeStudentId('X1234567L')).toBe('');
+    expect(sanitizeStudentId('Maria.Garcia')).toBe('');
+    expect(sanitizeStudentId('Joan Marti')).toBe('');
     expect(sanitizeStudentId('')).toBe('');
+  });
+});
+
+describe('CSV RFC-4180 quote-aware', () => {
+  it('respecta ; i , dins de cometes i desescapa ""', () => {
+    const rows = parseCsvRows(
+      'a;"b; amb punt i coma";"c, amb coma";"d ""entre cometes"""\r\n1;2;3;4\r\n'
+    );
+    expect(rows).toEqual([
+      ['a', 'b; amb punt i coma', 'c, amb coma', 'd "entre cometes"'],
+      ['1', '2', '3', '4'],
+    ]);
+  });
+
+  it('suporta salts de línia dins d’un camp entre cometes', () => {
+    const rows = parseCsvRows('x;"línia 1\nlínia 2";y\n');
+    expect(rows[0]).toEqual(['x', 'línia 1\nlínia 2', 'y']);
+  });
+
+  it('parseCsvLogs llegeix detalls amb ; i cometes', () => {
+    const csv =
+      'studentId;moduleId;action;timestamp;details\n' +
+      'A01;demo;demo_procedure;2026-12-01T10:00:00.000Z;"ordre:contain;register ""x"""\n';
+    const res = parseCsvLogs(csv);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.payloads[0].logs[0].details).toBe('ordre:contain;register "x"');
+  });
+});
+
+describe('mergePayloads · col·lisions del mateix codi', () => {
+  it('fusiona logs de dos fitxers del mateix alumne sense perdre’n cap i marca l’origen', () => {
+    const first = createExportPayload({
+      studentId: 'A01',
+      exportedAt: '2026-12-01T10:00:00.000Z',
+      logs: [baseLog({ durationMs: 1000 })],
+    });
+    const second = createExportPayload({
+      studentId: 'A01',
+      exportedAt: '2026-12-01T11:00:00.000Z',
+      logs: [
+        baseLog({ durationMs: 1000 }),
+        baseLog({ action: 'demo_procedure', timestamp: '2026-12-01T10:30:00.000Z' }),
+      ],
+    });
+    const merged = mergePayloads([first, second]);
+    expect(merged.payloads).toHaveLength(1);
+    expect(merged.payloads[0].logs).toHaveLength(2);
+    expect(merged.payloads[0].logs.every((l) => l.origin)).toBe(true);
+    expect(merged.payloads[0].logs.map((l) => l.origin)).toContain('2026-12-01T11:00:00.000Z');
+    expect(merged.collisions).toHaveLength(1);
+    expect(merged.collisions[0].studentId).toBe('A01');
+    expect(merged.collisions[0].sources).toEqual([
+      '2026-12-01T10:00:00.000Z',
+      '2026-12-01T11:00:00.000Z',
+    ]);
+    expect(merged.collisions[0].addedLogs).toBe(1);
+  });
+});
+
+describe('precisió amb 0 intents i etiquetes curriculars al CSV', () => {
+  it('escriu — quan un mòdul no té intents avaluables (mai 0,0 %)', () => {
+    const payload = createExportPayload({
+      studentId: 'A09',
+      logs: [
+        baseLog({
+          studentId: 'A09',
+          action: 'module_complete',
+          timestamp: '2026-12-01T10:00:00.000Z',
+        }),
+      ],
+    });
+    const csv = buildAggregatedCsv([payload]);
+    expect(csv).toContain('demo;;0;0;—;');
+    expect(csv).not.toContain('0,0 %');
+  });
+
+  it('afegeix la columna Etiquetes amb els curriculumTags dels logs', () => {
+    const payload = createExportPayload({
+      studentId: 'A01',
+      logs: [
+        baseLog({ curriculumTags: ['RA1'], durationMs: 1000 }),
+        baseLog({
+          action: 'demo_procedure',
+          curriculumTags: ['RA1', 'RA2'],
+          timestamp: '2026-12-01T10:30:00.000Z',
+        }),
+      ],
+    });
+    const csv = buildAggregatedCsv([payload]);
+    expect(csv).toContain('demo;RA1 RA2;2;0;100,0;');
+    expect(csv).toContain('A01;;RA1 RA2;2;0;0;;');
   });
 });

@@ -1,10 +1,12 @@
 /**
- * DemoActivity.tsx — pàgina d'exemple mínima per provar el flux sencer:
- * acció de l'alumne → log a Dexie → StudentDebrief → export → TeacherDashboard.
+ * DemoActivity.tsx — activitat d'exemple procedimental (4 passos ordenables):
+ * protocol davant una possible bretxa de dades. Cada comprovació registra una
+ * evidència real amb durada, etiquetes curriculars (`raTags` del mòdul) i
+ * intent persistent; en encertar l'ordre es completa el mòdul.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FC } from 'react';
-import { CheckCircle, PlayCircle, RefreshCw, XCircle } from 'lucide-react';
+import { CheckCircle, ListOrdered, PlayCircle, RefreshCw, RotateCcw, XCircle } from 'lucide-react';
 import { simulatorConfig } from '../../config/simulatorConfig';
 import { db, type LogRow } from '../../lib/db';
 import { MODULE_COMPLETE_ACTION, computeEvidence } from '../../lib/evidence';
@@ -12,6 +14,12 @@ import { getBadgeStatuses } from '../../lib/badges';
 import { logAction } from '../../lib/actionLogger';
 import { nowMs } from '../../lib/clock';
 import { attemptStore, type CaseAttemptState } from '../../lib/attemptStore';
+import {
+  BREACH_ORDER,
+  BREACH_STEPS,
+  evaluateProcedure,
+  type ProcedureEvaluation,
+} from '../../lib/demoProcedure';
 import { useAuthStore } from '../../store/useAuthStore';
 
 const DEMO_MODULE_ID = 'demo';
@@ -24,6 +32,8 @@ export const DemoActivity: FC = () => {
   const [attemptState, setAttemptState] = useState<CaseAttemptState | undefined>(() =>
     studentId ? attemptStore.get(studentId, DEMO_CASE_ID) : undefined
   );
+  const [selected, setSelected] = useState<string[]>([]);
+  const [evaluation, setEvaluation] = useState<ProcedureEvaluation | null>(null);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
 
@@ -62,27 +72,58 @@ export const DemoActivity: FC = () => {
     };
   }, [studentId]);
 
-  const recordAttempt = async (details: string, isError: boolean) => {
-    if (!studentId || busy) return;
+  const stepById = (id: string) => BREACH_STEPS.find((s) => s.id === id);
+
+  const pickStep = (id: string) => {
+    if (busy || evaluation || selected.includes(id)) return;
+    setSelected((prev) => [...prev, id]);
+  };
+
+  const removeStep = (id: string) => {
+    if (busy || evaluation) return;
+    setSelected((prev) => prev.filter((s) => s !== id));
+  };
+
+  const resetOrder = () => {
+    if (evaluation) {
+      setEvaluation(null);
+      setStartedAt(nowMs());
+    }
+    setSelected([]);
+  };
+
+  const check = async () => {
+    if (!studentId || busy || evaluation) return;
+    const res = evaluateProcedure(selected);
+    setEvaluation(res);
     setBusy(true);
     try {
       const recorded = attemptStore.recordAttempt(studentId, DEMO_CASE_ID, {
-        passed: !isError,
+        passed: res.correct,
         redLine: false,
       });
       setAttemptState(recorded.state);
       await logAction({
         studentId,
         moduleId: DEMO_MODULE_ID,
-        action: 'demo_check',
+        action: 'demo_procedure',
         caseId: DEMO_CASE_ID,
-        isError,
+        isError: !res.correct,
         isRetry: recorded.isRetry,
         startedAt,
-        details,
+        details: `ordre:${selected.join('>')}`,
       });
       setStartedAt(nowMs());
       await reload();
+      if (res.correct) {
+        await logAction({
+          studentId,
+          moduleId: DEMO_MODULE_ID,
+          action: MODULE_COMPLETE_ACTION,
+          details: `Protocol de bretxa ordenat correctament (${BREACH_ORDER.length} passos)`,
+        });
+        await reload();
+      }
     } finally {
       setBusy(false);
     }
@@ -104,11 +145,7 @@ export const DemoActivity: FC = () => {
     }
   };
 
-  const evidence = useMemo(
-    () => computeEvidence(logs, simulatorConfig.modules),
-    [logs]
-  );
-
+  const evidence = useMemo(() => computeEvidence(logs, simulatorConfig.modules), [logs]);
   const badges = useMemo(
     () => getBadgeStatuses({ evidence, logs, hasReflection: false }),
     [evidence, logs]
@@ -117,44 +154,126 @@ export const DemoActivity: FC = () => {
   return (
     <section className="space-y-4">
       <div className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-800">Activitat d’exemple</h2>
-        <p className="mt-1 text-xs leading-relaxed text-slate-500">
-          Aquest mòdul és el mínim per comprovar que tota la capa comuna funciona: cada botó
-          registra una evidència real amb la seva durada. Substitueix-lo pel mòdul del teu
-          simulador quan creïs el projecte nou.
+        <h2 className="text-base font-bold text-slate-800">
+          Activitat d’exemple · Possible bretxa de dades
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+          Has detectat un accés no autoritzat a dades de l’alumnat. Ordena els quatre passos del
+          protocol d’actuació (RGPD art. 5.1.f i 33; LOPDGDD art. 5). Cada comprovació queda
+          registrada com a evidència real amb la seva durada i les etiquetes curriculars del mòdul.
         </p>
+
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div>
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              Passos disponibles
+            </h3>
+            <ul className="mt-2 space-y-2">
+              {BREACH_STEPS.filter((step) => !selected.includes(step.id)).map((step) => (
+                <li key={step.id}>
+                  <button
+                    type="button"
+                    data-testid={`demo-step-${step.id}`}
+                    disabled={busy || evaluation !== null}
+                    onClick={() => pickStep(step.id)}
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-left text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <span className="font-semibold">{step.label}</span>
+                    <span className="mt-0.5 block text-slate-600">{step.description}</span>
+                  </button>
+                </li>
+              ))}
+              {selected.length === BREACH_STEPS.length && (
+                <li className="text-xs text-slate-600">Tots els passos són a l’ordre triat.</li>
+              )}
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <ListOrdered size={13} aria-hidden="true" /> El teu ordre
+            </h3>
+            {selected.length === 0 ? (
+              <p className="mt-2 text-xs text-slate-600">
+                Tria els passos de l’esquerra en l’ordre correcte.
+              </p>
+            ) : (
+              <ol className="mt-2 space-y-1.5">
+                {selected.map((id, i) => {
+                  const step = stepById(id);
+                  return (
+                    <li
+                      key={id}
+                      className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+                    >
+                      <span className="font-semibold text-slate-700">
+                        {i + 1}. {step?.label.replace(/^\d+ · /, '') ?? id}
+                      </span>
+                      {!evaluation && (
+                        <button
+                          type="button"
+                          onClick={() => removeStep(id)}
+                          aria-label={`Treure el pas ${i + 1}`}
+                          className="text-slate-500 hover:text-slate-800"
+                        >
+                          <RotateCcw size={12} aria-hidden="true" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+        </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
-            disabled={busy || !studentId}
-            onClick={() => void recordAttempt('Resposta correcta a l’activitat d’exemple', false)}
+            data-testid="demo-check"
+            disabled={busy || selected.length !== BREACH_ORDER.length || evaluation !== null}
+            onClick={() => void check()}
             className="flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
-            <CheckCircle size={14} aria-hidden="true" />
-            Respon correctament
+            <CheckCircle size={14} aria-hidden="true" /> Comprova l’ordre
           </button>
-          <button
-            type="button"
-            disabled={busy || !studentId}
-            onClick={() => void recordAttempt('Resposta amb error a l’activitat d’exemple', true)}
-            className="flex items-center gap-1.5 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
-          >
-            <XCircle size={14} aria-hidden="true" />
-            Respon amb error (simulat)
-          </button>
+          {evaluation && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={resetOrder}
+              className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              <RefreshCw size={14} aria-hidden="true" /> Torna-ho a provar
+            </button>
+          )}
           <button
             type="button"
             disabled={busy || !studentId}
             onClick={() => void markComplete()}
             className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
-            <PlayCircle size={14} aria-hidden="true" />
-            Marca el mòdul com a completat
+            <PlayCircle size={14} aria-hidden="true" /> Marca el mòdul com a completat
           </button>
         </div>
 
-        <p className="mt-2 flex items-center gap-1 text-[11px] text-slate-400">
+        {evaluation && (
+          <div
+            role="status"
+            className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-xs ${
+              evaluation.correct ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+            }`}
+          >
+            {evaluation.correct ? (
+              <CheckCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            ) : (
+              <XCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+            )}
+            <p className="font-semibold">{evaluation.message}</p>
+          </div>
+        )}
+
+        <p className="mt-3 flex items-center gap-1 text-xs text-slate-600">
           <RefreshCw size={11} aria-hidden="true" />
           {logs.length} evidències registrades per al codi {studentId || '—'}
           {attemptState && attemptState.attempts > 0 && (
@@ -170,15 +289,15 @@ export const DemoActivity: FC = () => {
           .map((mod) => (
             <div key={mod.moduleId} className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-[11px] uppercase tracking-wide text-slate-500">Accions</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Accions</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{mod.actions}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-[11px] uppercase tracking-wide text-slate-500">Errors</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Errors</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{mod.errors}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-[11px] uppercase tracking-wide text-slate-500">Precisió</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Precisió</p>
                 <p className="mt-1 text-lg font-bold text-emerald-700">
                   {mod.accuracyPct === null
                     ? '—'
@@ -186,7 +305,7 @@ export const DemoActivity: FC = () => {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-[11px] uppercase tracking-wide text-slate-500">Estat</p>
+                <p className="text-xs uppercase tracking-wide text-slate-500">Estat</p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
                   {mod.completed ? 'Completat' : 'En curs'}
                 </p>
@@ -199,10 +318,10 @@ export const DemoActivity: FC = () => {
             <li
               key={badge.id}
               title={badge.description}
-              className={`rounded-full border px-3 py-1 text-[11px] font-semibold ${
+              className={`rounded-full border px-3 py-1 text-xs font-semibold ${
                 badge.unlocked
                   ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                  : 'border-slate-200 bg-slate-50 text-slate-400'
+                  : 'border-slate-200 bg-slate-50 text-slate-600'
               }`}
             >
               <span aria-hidden="true">{badge.icon}</span> {badge.title}

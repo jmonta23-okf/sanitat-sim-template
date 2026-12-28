@@ -2,12 +2,9 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  curriculumLabelsFor,
-  simulatorConfig,
-  validateSimulatorConfig,
-  type SimulatorConfig,
-} from '../../config/simulatorConfig';
+import { simulatorConfig } from '../../config/simulatorConfig';
+import { curriculumLabelsFor, validateSimulatorConfig } from '../curriculum';
+import type { SimulatorConfig } from '../../types/simulator';
 import { buildAnkiTsv } from '../glossaryAnki';
 import { createExportPayload } from '../exportSchema';
 import { isIsoDate, trustStatus } from '../okfGovernance';

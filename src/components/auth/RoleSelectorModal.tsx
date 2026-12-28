@@ -9,7 +9,8 @@
 
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { GraduationCap, Presentation, UserRound, X } from 'lucide-react';
-import { simulatorConfig, type SimulatorRole } from '../../config/simulatorConfig';
+import { simulatorConfig } from '../../config/simulatorConfig';
+import type { SimulatorRole } from '../../types/simulator';
 import { getTeacherPin, teacherPinUsesFallback } from '../../lib/teacherSession';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useDialogA11y } from '../../hooks/useDialogA11y';
@@ -104,7 +105,7 @@ export default function RoleSelectorModal() {
             <button
               type="button"
               onClick={closeProfileModal}
-              className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-md p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-600"
               aria-label="Tancar el selector de perfil"
             >
               <X size={18} />
@@ -213,7 +214,7 @@ export default function RoleSelectorModal() {
           )}
 
           <div className="flex items-center justify-between gap-2 pt-1">
-            <p className="text-[11px] text-slate-400">
+            <p className="text-xs text-slate-600">
               Sense núvol · llicència GPL-3.0 / CC BY-SA 4.0
             </p>
             <button

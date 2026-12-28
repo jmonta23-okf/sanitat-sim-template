@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { simulatorConfig } from '../config/simulatorConfig';
 import { gradableLogs, summarizeAttempts } from './analytics';
+import { isValidStudentCode } from './studentCode';
 
 export const SCHEMA_VERSION = 1;
 export const REFLECTION_MAX = 1000;
@@ -33,6 +34,10 @@ export const ActionLogSchema = z.object({
   isRetry: z.boolean().optional(),
   /** Identificador del cas/intent avaluable (per exigir varietat d'insígnies). */
   caseId: z.string().min(1).max(80).optional(),
+  /** Etiquetes curriculars de l'activitat (RA1, OT1…). */
+  curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+  /** Identificador d'origen quan el registre ve de fusionar sessions. */
+  origin: z.string().min(1).max(80).optional(),
 });
 
 export type ActionLog = z.infer<typeof ActionLogSchema>;
@@ -60,16 +65,20 @@ export const ExportPayloadV1Schema = z.object({
 
 export type ExportPayloadV1 = z.infer<typeof ExportPayloadV1Schema>;
 
-/** Neteja un codi/àlies: sense accents, majúscules, només [A-Z0-9._-], màx. 24. */
+/**
+ * Neteja un codi/àlies d'alumne: sense accents, en majúscules i només
+ * [A-Z0-9_-], màx. 12. Retorna cadena buida si el resultat no és un codi
+ * pseudonimitzat vàlid (DNI/NIE, noms amb punts o espais, etc.).
+ */
 export function sanitizeStudentId(raw: string): string {
-  return String(raw ?? '')
+  const clean = String(raw ?? '')
     .trim()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^A-Za-z0-9._-]+/g, '_')
     .replace(/^[_.-]+|[_.-]+$/g, '')
-    .slice(0, 24)
     .toUpperCase();
+  if (!isValidStudentCode(clean)) return '';
+  return clean;
 }
 
 export interface CreateExportParams {
@@ -150,6 +159,7 @@ export function logKey(log: ActionLog): string {
     log.action,
     log.timestamp,
     log.isError ? 'E' : 'O',
+    log.caseId ?? '',
   ].join('|');
 }
 
@@ -171,18 +181,87 @@ const timeOf = (iso: string): number => {
   return Number.isNaN(t) ? 0 : t;
 };
 
-/** Deduplica payloads per `studentId` conservant l'exportació més recent. */
-export function dedupePayloads(payloads: readonly ExportPayloadV1[]): ExportPayloadV1[] {
-  const byStudent = new Map<string, ExportPayloadV1>();
+export interface PayloadCollision {
+  studentId: string;
+  /** Instants d'exportació (una per fitxer d'origen) que s'han fusionat. */
+  sources: string[];
+  /** Nombre de logs nous aportats pels fitxers posteriors. */
+  addedLogs: number;
+}
+
+export interface MergePayloadsResult {
+  payloads: ExportPayloadV1[];
+  collisions: PayloadCollision[];
+}
+
+/**
+ * Fusiona payloads del mateix `studentId` sense perdre evidències:
+ * deduplica els logs per `logKey`, conserva la reflexió i el curs més
+ * recents, i marca cada log amb `origin` (l'`exportedAt` del fitxer d'on ve)
+ * quan hi ha més d'un fitxer. Retorna també la llista de col·lisions perquè
+ * el panell docent ho pugui avisar.
+ */
+export function mergePayloads(payloads: readonly ExportPayloadV1[]): MergePayloadsResult {
+  const groups = new Map<string, ExportPayloadV1[]>();
   for (const p of payloads) {
     const key = p.studentId.trim().toUpperCase();
     if (!key) continue;
-    const prev = byStudent.get(key);
-    if (!prev || timeOf(p.exportedAt) >= timeOf(prev.exportedAt)) {
-      byStudent.set(key, p);
-    }
+    const list = groups.get(key) ?? [];
+    list.push(p);
+    groups.set(key, list);
   }
-  return [...byStudent.values()];
+
+  const merged: ExportPayloadV1[] = [];
+  const collisions: PayloadCollision[] = [];
+
+  for (const group of groups.values()) {
+    const sorted = [...group].sort((a, b) => timeOf(a.exportedAt) - timeOf(b.exportedAt));
+    if (sorted.length === 1) {
+      merged.push(sorted[0]);
+      continue;
+    }
+    const logs: ActionLog[] = [];
+    const seen = new Set<string>();
+    const sources: string[] = [];
+    let addedLogs = 0;
+    sorted.forEach((p, index) => {
+      const origin = p.exportedAt || `origen-${index + 1}`;
+      sources.push(origin);
+      for (const log of dedupeLogs(p.logs)) {
+        const key = logKey(log);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        logs.push(log.origin ? log : { ...log, origin });
+        if (index > 0) addedLogs += 1;
+      }
+    });
+    const latest = sorted[sorted.length - 1];
+    const reflection = [...sorted]
+      .reverse()
+      .find((p) => (p.reflection ?? '').trim().length > 0)?.reflection;
+    const course = [...sorted].reverse().find((p) => p.course)?.course;
+    merged.push({
+      ...latest,
+      logs,
+      ...(course ? { course } : {}),
+      ...(reflection ? { reflection } : {}),
+    });
+    collisions.push({
+      studentId: latest.studentId,
+      sources: [...new Set(sources)],
+      addedLogs,
+    });
+  }
+
+  return { payloads: merged, collisions };
+}
+
+/**
+ * Deduplica payloads per `studentId`: fusiona els logs de tots els fitxers
+ * (vegeu `mergePayloads`) en lloc de descartar-ne cap en silenci.
+ */
+export function dedupePayloads(payloads: readonly ExportPayloadV1[]): ExportPayloadV1[] {
+  return mergePayloads(payloads).payloads;
 }
 
 /** Mitjana de durada (ms) només amb els logs que informen `durationMs`. */
@@ -244,17 +323,21 @@ export function buildAggregatedCsv(
   lines.push(['Alumnes', String(payloads.length)].join(';'));
 
   lines.push('');
-  lines.push(['Modul', 'Intents', 'Errors', 'Precisio_%', 'Temps_mitja_s'].join(';'));
+  lines.push(
+    ['Modul', 'Etiquetes', 'Intents', 'Errors', 'Precisio_%', 'Temps_mitja_s'].join(';')
+  );
   for (const moduleId of moduleIds) {
     const logs = payloads.flatMap((p) => p.logs.filter((l) => l.moduleId === moduleId));
     const stats = summarizeAttempts(logs);
     const mean = meanDurationMs(gradableLogs(logs));
+    const tags = [...new Set(logs.flatMap((l) => l.curriculumTags ?? []))].sort();
     lines.push(
       [
         csvCell(moduleId),
+        csvCell(tags.join(' ')),
         String(stats.gradedAttempts),
         String(stats.gradedErrors),
-        formatDecimal(stats.accuracyPct ?? 0, 1),
+        stats.gradedAttempts === 0 ? '—' : formatDecimal(stats.accuracyPct ?? 0, 1),
         mean === null ? '' : formatDecimal(mean / 1000, 1),
       ].join(';')
     );
@@ -263,17 +346,19 @@ export function buildAggregatedCsv(
   lines.push('');
   lines.push(
     (includeNia
-      ? ['Codi', 'NIA', 'Curs', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
-      : ['Codi', 'Curs', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
+      ? ['Codi', 'NIA', 'Curs', 'Etiquetes', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
+      : ['Codi', 'Curs', 'Etiquetes', 'Intents', 'Errors', 'Reintents', 'Reflexio', 'Temps_mitja_s']
     ).join(';')
   );
   for (const p of payloads) {
     const stats = summarizeAttempts(p.logs);
     const mean = meanDurationMs(gradableLogs(p.logs));
+    const tags = [...new Set(p.logs.flatMap((l) => l.curriculumTags ?? []))].sort();
     const cells = [
       csvCell(p.studentId),
       ...(includeNia ? [csvCell(niaByAlias[p.studentId.trim().toUpperCase()] ?? '—')] : []),
       csvCell(p.course ?? ''),
+      csvCell(tags.join(' ')),
       String(stats.gradedAttempts),
       String(stats.gradedErrors),
       String(stats.retries),
@@ -289,21 +374,72 @@ export function buildAggregatedCsv(
 export type CsvParseResult = { ok: true; payloads: ExportPayloadV1[] } | { ok: false; errors: string[] };
 
 /**
- * Lector mínim de CSV d'accions (exportació per files d'una activitat).
+ * Parser CSV RFC-4180 quote-aware: respecta el delimitador (`;` per defecte)
+ * i els salts de línia dins de cometes dobles, i desescapa `""` → `"`.
+ */
+export function parseCsvRows(text: string, delimiter = ';'): string[][] {
+  const src = String(text ?? '').replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+    if (ch === '"' && field === '') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\r') {
+      if (src[i + 1] !== '\n') {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = '';
+      }
+    } else {
+      field += ch;
+    }
+  }
+  if (field !== '' || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((c) => c.trim() !== ''));
+}
+
+/**
+ * Lector de CSV d'accions (exportació per files d'una activitat).
  * Capçalera esperada: `studentId;moduleId;action;timestamp;durationMs;isError;details`
- * (les columnes a partir de `durationMs` són opcionals).
+ * (opcionals: `eventType;isRetry;caseId;curriculumTags;origin`). Els camps
+ * poden anar entre cometes dobles amb `;`, `,` i salts de línia.
  */
 export function parseCsvLogs(text: string): CsvParseResult {
-  const clean = text.replace(/^\uFEFF/, '');
-  const rows = clean
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.length > 0);
+  const rows = parseCsvRows(text, ';');
   if (rows.length === 0) {
     return { ok: false, errors: ['El CSV és buit.'] };
   }
 
-  const header = rows[0].split(';').map((h) => h.trim().toLowerCase());
+  const header = rows[0].map((h) => h.trim().toLowerCase());
   const idx = {
     studentId: header.indexOf('studentid'),
     moduleId: header.indexOf('moduleid'),
@@ -315,6 +451,8 @@ export function parseCsvLogs(text: string): CsvParseResult {
     eventType: header.indexOf('eventtype'),
     isRetry: header.indexOf('isretry'),
     caseId: header.indexOf('caseid'),
+    curriculumTags: header.indexOf('curriculumtags'),
+    origin: header.indexOf('origin'),
   };
   if (idx.studentId < 0 || idx.moduleId < 0 || idx.action < 0 || idx.timestamp < 0) {
     return {
@@ -328,8 +466,7 @@ export function parseCsvLogs(text: string): CsvParseResult {
   const byStudent = new Map<string, ActionLog[]>();
   const errors: string[] = [];
 
-  rows.slice(1).forEach((row, i) => {
-    const cols = row.split(';');
+  rows.slice(1).forEach((cols, i) => {
     const pick = (n: number): string => (n >= 0 ? (cols[n] ?? '').trim() : '');
     const raw: Record<string, unknown> = {
       studentId: pick(idx.studentId),
@@ -359,6 +496,15 @@ export function parseCsvLogs(text: string): CsvParseResult {
     }
     const caseId = pick(idx.caseId);
     if (caseId !== '') raw.caseId = caseId;
+    const tags = pick(idx.curriculumTags);
+    if (tags !== '') {
+      raw.curriculumTags = tags
+        .split(/[\s,]+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0);
+    }
+    const origin = pick(idx.origin);
+    if (origin !== '') raw.origin = origin;
 
     const parsed = ActionLogSchema.safeParse(raw);
     if (!parsed.success) {

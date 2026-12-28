@@ -8,7 +8,9 @@
  */
 
 import { z } from 'zod';
-import { getReferences, simulatorConfig, type OfficialReference } from '../config/simulatorConfig';
+import { simulatorConfig } from '../config/simulatorConfig';
+import type { OfficialReference } from '../types/simulator';
+import { getReferences } from './curriculum';
 import {
   AI_ERROR_CATEGORIES,
   SAMPLE_AI_AUDIT_CASES,

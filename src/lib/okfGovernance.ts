@@ -9,7 +9,7 @@
  *   · `staleAfter` (ISO YYYY-MM-DD) marca la caducitat per curs.
  */
 
-import type { OfficialReference } from '../config/simulatorConfig';
+import type { OfficialReference } from '../types/simulator';
 
 export type TrustStatus =
   | 'human-reviewed'
