@@ -26,11 +26,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CheckCircle, Download, FileUp, Map as MapIcon, Trash2, Users } from 'lucide-react';
+import { CheckCircle, Download, FileUp, Map as MapIcon, Trash2, Undo2, Users } from 'lucide-react';
 import { simulatorConfig } from '../../config/simulatorConfig';
 import { db, type AliasNiaRow } from '../../lib/db';
 import {
   buildAggregatedCsv,
+  csvCell,
   mergePayloads,
   meanDurationMs,
   parseCsvLogs,
@@ -38,7 +39,7 @@ import {
   parseExportJson,
   type ExportPayloadV1,
 } from '../../lib/exportSchema';
-import { summarizeAttempts } from '../../lib/analytics';
+import { gradableLogs, summarizeAttempts } from '../../lib/analytics';
 import {
   clearImportedPayloads,
   readImportedPayloads,
@@ -55,7 +56,9 @@ import {
   addCustomCases,
   clearCustomCases,
   readCustomCases,
+  removeCustomCase,
   subscribeCustomCases,
+  unreviewCustomCase,
   type StoredCustomCases,
 } from '../../lib/customCasesStore';
 import { buildClassroomPack, parseCustomCasesJson } from '../../lib/customCasesSchema';
@@ -135,7 +138,8 @@ export const TeacherDashboard: FC = () => {
     () => computeEvidence(allLogs, simulatorConfig.modules),
     [allLogs]
   );
-  const meanMs = useMemo(() => meanDurationMs(allLogs), [allLogs]);
+  // Només intents avaluables: els esdeveniments de sistema no contaminen el temps mitjà.
+  const meanMs = useMemo(() => meanDurationMs(gradableLogs(allLogs)), [allLogs]);
   const chartData = useMemo(
     () =>
       evidence.modules
@@ -269,7 +273,11 @@ export const TeacherDashboard: FC = () => {
 
   const exportAliasMap = () => {
     if (aliasMap.length === 0) return;
-    const lines = ['NIA;ALIAS', ...aliasMap.map((r) => `${r.nia};${r.alias}`)];
+    // Totes les cel·les passen per csvCell (neutralitza fórmules CSV).
+    const lines = [
+      'NIA;ALIAS',
+      ...aliasMap.map((r) => `${csvCell(r.nia)};${csvCell(r.alias)}`),
+    ];
     downloadText(
       datedFilename('mapa_alias_nia', 'csv'),
       `\uFEFF${lines.join('\r\n')}\r\n`,
@@ -323,6 +331,18 @@ export const TeacherDashboard: FC = () => {
     const next = reviewCustomCase(caseId, reviewer.trim() === '' ? 'docent' : reviewer);
     setCustomCases(next);
     setCustomMessage(`Cas «${caseId}» marcat com a validat docent.`);
+  };
+
+  const unmarkReviewed = (caseId: string) => {
+    const next = unreviewCustomCase(caseId);
+    setCustomCases(next);
+    setCustomMessage(`Revisió retirada del cas «${caseId}»: torna a estar pendent de revisió docent.`);
+  };
+
+  const deleteCustomCase = (caseId: string) => {
+    const next = removeCustomCase(caseId);
+    setCustomCases(next);
+    setCustomMessage(`Cas «${caseId}» esborrat dels casos personalitzats locals.`);
   };
 
   const exportClassroomPack = () => {
@@ -826,16 +846,36 @@ export const TeacherDashboard: FC = () => {
                     <div>
                       <ReferenceList references={c.references} title="Fonts del cas" />
                     </div>
-                    {!isHumanReviewed(c.provenance) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isHumanReviewed(c.provenance) && (
+                        <button
+                          type="button"
+                          onClick={() => markReviewed(c.id)}
+                          className="flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <CheckCircle size={11} aria-hidden="true" />
+                          He revisat aquest cas
+                        </button>
+                      )}
+                      {isHumanReviewed(c.provenance) && (
+                        <button
+                          type="button"
+                          onClick={() => unmarkReviewed(c.id)}
+                          className="flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                        >
+                          <Undo2 size={11} aria-hidden="true" />
+                          Retirar revisió
+                        </button>
+                      )}
                       <button
                         type="button"
-                        onClick={() => markReviewed(c.id)}
-                        className="flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                        onClick={() => deleteCustomCase(c.id)}
+                        className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
                       >
-                        <CheckCircle size={11} aria-hidden="true" />
-                        He revisat aquest cas
+                        <Trash2 size={11} aria-hidden="true" />
+                        Esborrar cas
                       </button>
-                    )}
+                    </div>
                   </div>
                 </details>
               </li>

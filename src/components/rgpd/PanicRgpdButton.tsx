@@ -13,6 +13,7 @@ import { RotateCcw, ShieldAlert, Trash2, X } from 'lucide-react';
 import { executePanicRgpd, executeStudentPanic } from '../../lib/panicRgpd';
 import { useAuthStore } from '../../store/useAuthStore';
 import { simulatorConfig } from '../../config/simulatorConfig';
+import { useDialogA11y } from '../../hooks/useDialogA11y';
 
 export const PANIC_CONFIRM_WORD = 'ESBORRAR';
 
@@ -49,14 +50,7 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
     setError('');
   }, [working]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open, close]);
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, close);
 
   useEffect(() => {
     if (open && step === 2) inputRef.current?.focus();
@@ -98,11 +92,13 @@ export const PanicRgpdButton: FC<PanicRgpdButtonProps> = ({
           }}
         >
           <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="panic-title"
             aria-describedby="panic-desc"
-            className="bg-white rounded-xl shadow-2xl max-w-md w-full text-slate-800 overflow-hidden"
+            className="bg-white rounded-xl shadow-2xl max-w-md w-full text-slate-800 overflow-hidden outline-none"
           >
             <div className="flex items-start justify-between gap-3 p-4 border-b border-slate-200 bg-red-50">
               <div className="flex items-center gap-2">

@@ -21,7 +21,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: 'sanitat-sim-template',
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.3.0',
+  version: '1.3.1',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:

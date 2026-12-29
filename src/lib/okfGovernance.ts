@@ -99,19 +99,37 @@ export const TRUST_LABELS: Record<TrustStatus, string> = {
   unverified: '⏳ Pendent de revisió docent',
 };
 
-/** Retorna la llista de camps invàlids d'una procedència (buit = correcta). */
+/** Prefixos d'actor admesos en una procedència: `human:`, `process:` o `declared:`. */
+const ACTOR_PATTERN = /^(human|process|declared):[a-z0-9._-]+(?::[a-z0-9._-]+)*$/i;
+
+/**
+ * Retorna la llista de camps invàlids d'una procedència (buit = correcta).
+ * Comprova presència, format ISO de les dates, ordre (`staleAfter` no pot ser
+ * anterior a `generated.at`), prefix d'actor vàlid (`human:`/`process:`/
+ * `declared:` amb identificador) i fonts amb URL https.
+ */
 export function validateProvenance(provenance: OkfProvenance): string[] {
   const errors: string[] = [];
   if (!provenance.generated.by) errors.push('generated.by');
+  else if (!ACTOR_PATTERN.test(provenance.generated.by)) errors.push('generated.by:format');
   if (!isIsoDate(provenance.generated.at)) errors.push('generated.at');
   if (!isIsoDate(provenance.staleAfter)) errors.push('staleAfter');
+  if (isIsoDate(provenance.generated.at) && isIsoDate(provenance.staleAfter)) {
+    if (provenance.staleAfter < provenance.generated.at) {
+      errors.push('staleAfter:before-generated');
+    }
+  }
   if (provenance.verified) {
     if (!provenance.verified.by) errors.push('verified.by');
+    else if (!ACTOR_PATTERN.test(provenance.verified.by)) errors.push('verified.by:format');
     if (!isIsoDate(provenance.verified.at)) errors.push('verified.at');
     if (!provenance.verified.scope) errors.push('verified.scope');
   }
   if (provenance.sources.length === 0) errors.push('sources');
+  const seen = new Set<string>();
   for (const ref of provenance.sources) {
+    if (seen.has(ref.id)) errors.push(`sources:${ref.id}:duplicate`);
+    seen.add(ref.id);
     if (ref.url && !ref.url.startsWith('https://')) errors.push(`sources:${ref.id}`);
   }
   return errors;

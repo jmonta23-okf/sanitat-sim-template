@@ -229,3 +229,44 @@ complir WCAG 2.1 AA bàsic i afegir Playwright E2E al CI.
 - `npm run test:e2e` → 3 tests en verd amb Chromium local
   (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome`).
 - Versió **1.3.0** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.
+
+
+---
+
+## Sessió 7 · 2026-12-29 · Decisions humanes post-Sprint B (v1.3.1)
+
+**Objectiu:** aplicar les 5 decisions confirmades per Josep i tancar les verificacions
+abans de fusionar/pujar.
+
+### Què s'ha fet
+
+- **`DemoActivity`:** el botó «Marca el mòdul com a completat» queda desactivat fins que
+  `evaluation?.correct === true` (també al guard de `markComplete`).
+- **`AuditAiStation`:** l'alumnat només veu `SAMPLE_AI_AUDIT_CASES + packCases`; els
+  esborranys locals del docent (`customCases`) ja no s'hi fusionen (només viatgen dins el
+  `ClassroomPack` exportat).
+- **`TeacherDashboard` + `customCasesStore`:** botons individuals «Retirar revisió»
+  (`unreviewCustomCase`, torna a `unverified`) i «Esborrar cas» (`removeCustomCase`);
+  `meanDurationMs` només amb `gradableLogs`; `exportAliasMap` amb `csvCell` (anti-fórmules).
+- **`NOTICE.md`:** redacció exacta RIA + Reglament (UE) 2026/1744 amb les quatre fites:
+  art. 4/5 2/02/2025 · art. 50 2/08/2026 · Annex III 2/12/2027 · Annex I 2/08/2028.
+- **Icones PNG:** `public/icon-{192,512}.png` i `icon-maskable-{192,512}.png` generades
+  amb `scripts/generate-icons.py` (Pillow, eina de desenvolupament; zero dependències de
+  runtime); `manifest.json` i `index.html` actualitzats.
+- **Governança i accessibilitat:** `validateProvenance` valida prefixos d'actor
+  (`human:`/`process:`/`declared:`), `staleAfter` ≥ `generated.at` i fonts duplicades;
+  `PanicRgpdButton` fa servir `useDialogA11y` (focus trap real `Tab`/`Shift+Tab` + Escape +
+  retorn del focus); contrast AA al modal fosc de Documentació (`text-slate-300/400`,
+  `placeholder-slate-400`).
+- **Tests:** +2 tests (`unreview`/`remove` del magatzem i `validateProvenance` estricte);
+  E2E ampliat amb el guard de «Completat», «Retirar revisió» i «Esborrar cas».
+
+### Verificacions
+
+- `npx tsc -b` → 0 errors.
+- `npm run lint` → 0 errors / 0 warnings.
+- `npm test` → 14 fitxers / 162 tests en verd.
+- `npm run build` → OK (`dist/` 1.019.759 bytes = 0,97 MB; `sw.js` `a9378e9f5e86`, 14 fitxers precachejats).
+- `npm run verify:derivative` → OK (157 tests al derivat `tes-pilot`).
+- `npm run test:e2e` → 3 tests en verd amb Chromium local.
+- Versió **1.3.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.

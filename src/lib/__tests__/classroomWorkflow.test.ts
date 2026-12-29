@@ -597,3 +597,25 @@ describe('circuit complet · Línia Vermella persistent, reintent i CSV final', 
     expect(csv).toContain("A07;NIA-777;1r curs;;2;1;1;'=CMD;1,2");
   });
 });
+
+
+describe('casos personalitzats: retirar revisió i esborrar cas', () => {
+  it('review → unreview (torna a pendent) → remove (desapareix del magatzem)', () => {
+    const store = createCustomCasesStore(makeStorage(), () => '2026-12-28T10:00:00.000Z');
+    const base = SAMPLE_AI_AUDIT_CASES[0];
+    store.add({ aiAuditCases: [base] });
+
+    const reviewed = store.review(base.id, 'docent');
+    expect(isHumanReviewed(reviewed.aiAuditCases[0].provenance)).toBe(true);
+    expect(trustStatus(reviewed.aiAuditCases[0].provenance, '2026-12-28')).toBe('human-reviewed');
+
+    const unreviewed = store.unreview(base.id);
+    expect(unreviewed.aiAuditCases).toHaveLength(1);
+    expect(unreviewed.aiAuditCases[0].provenance.verified).toBeUndefined();
+    expect(trustStatus(unreviewed.aiAuditCases[0].provenance, '2026-12-28')).toBe('unverified');
+
+    const removed = store.remove(base.id);
+    expect(removed.aiAuditCases).toHaveLength(0);
+    expect(store.read().aiAuditCases).toHaveLength(0);
+  });
+});

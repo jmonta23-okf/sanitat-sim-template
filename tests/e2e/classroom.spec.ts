@@ -110,6 +110,11 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(page.getByText('Afirmació falsa del cas E2E.')).toBeVisible();
   await page.getByRole('button', { name: 'He revisat aquest cas' }).click();
   await expect(page.locator('li', { hasText: CUSTOM_CASE.title }).getByText(/Validat docent/)).toBeVisible();
+  // Retirar revisió → torna a pendent; tornar a validar
+  await page.getByRole('button', { name: 'Retirar revisió' }).click();
+  await expect(page.locator('li', { hasText: CUSTOM_CASE.title }).getByText(/Pendent de revisió/)).toBeVisible();
+  await page.getByRole('button', { name: 'He revisat aquest cas' }).click();
+  await expect(page.locator('li', { hasText: CUSTOM_CASE.title }).getByText(/Validat docent/)).toBeVisible();
 
   // Exporta el ClassroomPack
   const [packDownload] = await Promise.all([
@@ -166,12 +171,16 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
 
   // ── 3. Activitat procedimental (4 passos ordenables) ──
   await page.getByRole('button', { name: 'Activitat d’exemple' }).click();
+  const completeBtn = page.getByRole('button', { name: /Marca el mòdul com a completat/ });
+  await expect(completeBtn).toBeDisabled();
   for (const step of ['contain', 'register', 'notify', 'document']) {
     await page.getByTestId(`demo-step-${step}`).click();
   }
   await page.getByTestId('demo-check').click();
   await expect(page.getByText(/Ordre correcte/)).toBeVisible();
-  await expect(page.getByText('Completat')).toBeVisible();
+  await expect(completeBtn).toBeEnabled();
+  await completeBtn.click();
+  await expect(page.getByText('Completat', { exact: true })).toBeVisible();
 
   // ── 4. Exportació pseudonimitzada de l'alumne ──
   await page.getByRole('button', { name: 'Resum i exportació' }).click();
@@ -254,6 +263,11 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   expect(csv).toContain('debrief;;0;0;—;');
   expect(csv).toContain('RA1');
 
+  // Esborrar cas individual del panell docent
+  await page.locator('summary', { hasText: CUSTOM_CASE.title }).click();
+  await page.getByRole('button', { name: 'Esborrar cas' }).click();
+  await expect(page.getByText(CUSTOM_CASE.title)).toHaveCount(0);
+
   // ── 6. Offline: Pànic de l'alumne + recàrrega de '/' sense ERR_FAILED ──
   await page.getByRole('button', { name: 'Canviar de perfil' }).first().click();
   await loginRole(page, 'Alumne · 1r curs', 'HBD01');
@@ -266,7 +280,9 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await panicDialog.getByRole('button', { name: 'Continuar' }).click();
   await panicDialog.locator('#panic-confirm').fill('ESBORRAR');
   await panicDialog.getByRole('button', { name: 'Esborrar les meves dades' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 20_000 });
-  await expect(page).toHaveURL(/\/$/);
+  // Recàrrega offline de '/' servida pel SW: torna el selector de perfil (sense ERR_FAILED)
+  const roleDialog = page.getByRole('dialog', { name: /Benvinguda|Canviar de perfil/ });
+  await expect(roleDialog).toBeVisible({ timeout: 20_000 });
+  await expect(roleDialog).toContainText('Alumne');
   await context.setOffline(false);
 });

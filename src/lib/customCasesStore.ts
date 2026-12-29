@@ -71,6 +71,10 @@ export interface CustomCasesStore {
   add(added: StoredCustomCases): StoredCustomCases;
   /** Marca un cas com a revisat per una persona (`human:<id>`). */
   review(caseId: string, reviewerId?: string): StoredCustomCases;
+  /** Retira la revisió humana d'un cas (torna a quedar pendent de revisió). */
+  unreview(caseId: string): StoredCustomCases;
+  /** Esborra un cas personalitzat pel seu id. */
+  remove(caseId: string): StoredCustomCases;
   clear(): void;
   subscribe(listener: () => void): () => void;
 }
@@ -139,6 +143,27 @@ export function createCustomCasesStore(
       write(next);
       return next;
     },
+    unreview: (caseId) => {
+      const current = read();
+      const next: StoredCustomCases = {
+        aiAuditCases: current.aiAuditCases.map((c) => {
+          if (c.id !== caseId) return c;
+          const rest = { ...c.provenance };
+          delete rest.verified;
+          return { ...c, provenance: rest };
+        }),
+      };
+      write(next);
+      return next;
+    },
+    remove: (caseId) => {
+      const current = read();
+      const next: StoredCustomCases = {
+        aiAuditCases: current.aiAuditCases.filter((c) => c.id !== caseId),
+      };
+      write(next);
+      return next;
+    },
     clear: () => {
       try {
         storage.removeItem(STORAGE_KEY);
@@ -185,6 +210,16 @@ export function addCustomCases(added: StoredCustomCases): StoredCustomCases {
 /** Marca un cas com a validat docent → TrustBadge «✓ Validat docent». */
 export function reviewCustomCase(caseId: string, reviewerId = 'docent'): StoredCustomCases {
   return defaultStore.review(caseId, reviewerId);
+}
+
+/** Retira la revisió humana d'un cas → torna a «Pendent de revisió docent». */
+export function unreviewCustomCase(caseId: string): StoredCustomCases {
+  return defaultStore.unreview(caseId);
+}
+
+/** Esborra un cas personalitzat local pel seu id. */
+export function removeCustomCase(caseId: string): StoredCustomCases {
+  return defaultStore.remove(caseId);
 }
 
 /** Esborra tots els casos personalitzats locals. */

@@ -8,9 +8,14 @@
 
 ## 1. Declaració transparent d'ús d'IA (art. 50 RIA)
 
-> **Reglament (UE) 2024/1689 d'Intel·ligència Artificial (RIA / AI Act), article 50** — obligacions de transparència per a sistemes d'IA. La data d'aplicació general dels articles 6–51 és el **2 d'agost de 2026**.
+> **Reglament (UE) 2024/1689 d'Intel·ligència Artificial (RIA / AI Act)** — obligacions de transparència per a sistemes d'IA (art. 50) i calendari d'aplicació establert amb el **Reglament (UE) 2026/1744** (*Digital Omnibus on AI*):
 >
-> **Reglament (UE) 2026/1744** (*Digital Omnibus on AI*, en vigor des del **27/07/2026**) — ajorna les obligacions dels sistemes d'alt risc de l'**Annex III** (entre els quals els sistemes d'IA en **educació**) fins al **2 de desembre de 2027**. En canvi, **ja són vigents** les **prohibicions** (art. 5), les obligacions d'**alfabetització en IA** (art. 4) i les obligacions de **transparència** (art. 50, des del **2/08/2026**). Aquesta aplicació no incorpora cap sistema d'IA en temps d'execució, per tant no hi concorre cap d'aquestes obligacions; es documenta per transparència.
+> - **Art. 4 (alfabetització en IA) i art. 5 (pràctiques prohibides): 2 de febrer de 2025.**
+> - **Art. 50 (obligacions de transparència): 2 d'agost de 2026.**
+> - **Annex III (sistemes d'IA d'alt risc, inclosa l'educació): 2 de desembre de 2027.**
+> - **Annex I (sistemes d'IA d'alt risc integrats en productes): 2 d'agost de 2028.**
+>
+> Aquesta aplicació no incorpora cap sistema d'IA en temps d'execució, per tant no hi concorre cap d'aquestes obligacions; es documenta per transparència.
 
 ### 1.1 Què passa en temps d'execució
 

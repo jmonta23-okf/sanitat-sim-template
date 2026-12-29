@@ -130,7 +130,7 @@ export const DemoActivity: FC = () => {
   };
 
   const markComplete = async () => {
-    if (!studentId || busy) return;
+    if (!studentId || busy || evaluation?.correct !== true) return;
     setBusy(true);
     try {
       await logAction({
@@ -249,7 +249,7 @@ export const DemoActivity: FC = () => {
           )}
           <button
             type="button"
-            disabled={busy || !studentId}
+            disabled={busy || !studentId || evaluation?.correct !== true}
             onClick={() => void markComplete()}
             className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >

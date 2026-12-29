@@ -126,4 +126,28 @@ describe('procedència de les dades d’exemple de la plantilla', () => {
     };
     expect(validateProvenance(broken).length).toBeGreaterThanOrEqual(5);
   });
+
+  it('validateProvenance rebutja prefixos d’actor desconeguts, dates invertides i fonts duplicades', () => {
+    const base = auditProvenance([ref]);
+    const badPrefix: OkfProvenance = {
+      ...base,
+      generated: { by: 'robot:algu', at: '2026-12-28' },
+      verified: { by: 'algu', at: '2026-12-28', scope: 'revisió' },
+    };
+    expect(validateProvenance(badPrefix)).toContain('generated.by:format');
+    expect(validateProvenance(badPrefix)).toContain('verified.by:format');
+
+    const inverted: OkfProvenance = { ...base, staleAfter: '2026-01-01' };
+    expect(validateProvenance(inverted)).toContain('staleAfter:before-generated');
+
+    const duplicated: OkfProvenance = { ...base, sources: [ref, ref] };
+    expect(validateProvenance(duplicated)).toContain(`sources:${ref.id}:duplicate`);
+
+    // Una revisió declarada dins un paquet (declared:human:...) és format vàlid
+    const declared: OkfProvenance = {
+      ...base,
+      verified: { by: 'declared:human:docent', at: '2026-12-28', scope: 'paquet' },
+    };
+    expect(validateProvenance(declared)).toEqual([]);
+  });
 });

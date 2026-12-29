@@ -128,7 +128,7 @@ function GlossaryStudy({ terms, allTerms, query }: GlossaryStudyProps) {
       </div>
 
       {terms.length === 0 ? (
-        <p className="p-4 text-sm text-slate-600">
+        <p className="p-4 text-sm text-slate-300">
           Cap terme coincideix amb «{query}». Prova amb una paraula més curta.
         </p>
       ) : mode === 'list' ? (
@@ -137,7 +137,7 @@ function GlossaryStudy({ terms, allTerms, query }: GlossaryStudyProps) {
             <div key={term.ca} className="rounded-lg border border-slate-800 bg-slate-800/40 p-3">
               <dt className="text-sm font-semibold text-white">{term.ca}</dt>
               {(term.es || term.en) && (
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-300">
                   {[term.es, term.en].filter(Boolean).join(' · ')}
                 </p>
               )}
@@ -157,7 +157,7 @@ function GlossaryStudy({ terms, allTerms, query }: GlossaryStudyProps) {
             >
               {flipped ? (
                 <>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Definició
                   </span>
                   <span className="mt-2 text-sm leading-relaxed text-slate-200">
@@ -166,11 +166,11 @@ function GlossaryStudy({ terms, allTerms, query }: GlossaryStudyProps) {
                 </>
               ) : (
                 <>
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Terme
                   </span>
                   <span className="mt-2 text-lg font-bold text-white">{current.ca}</span>
-                  <span className="mt-2 text-xs text-slate-600">
+                  <span className="mt-2 text-xs text-slate-300">
                     Prem la targeta (o Espai/Enter) per girar-la
                   </span>
                 </>
@@ -206,7 +206,7 @@ function GlossaryStudy({ terms, allTerms, query }: GlossaryStudyProps) {
             >
               Encara no la sé
             </button>
-            <span className="text-slate-600" aria-live="polite">
+            <span className="text-slate-300" aria-live="polite">
               {safeIndex + 1} / {deck.length}
             </span>
           </div>
@@ -263,13 +263,13 @@ export const DocumentationModal: FC<DocumentationModalProps> = ({
             <h2 id="docs-modal-title" className="text-lg font-bold text-white">
               Documentació · {simulatorConfig.shortName}
             </h2>
-            <p className="text-xs text-slate-600">{section.subtitle ?? section.title}</p>
+            <p className="text-xs text-slate-300">{section.subtitle ?? section.title}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tancar la documentació"
-            className="rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-800 hover:text-white"
+            className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
@@ -294,7 +294,7 @@ export const DocumentationModal: FC<DocumentationModalProps> = ({
                 className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all ${
                   selected
                     ? 'bg-blue-700 text-white shadow'
-                    : 'text-slate-600 hover:bg-slate-800 hover:text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
                 }`}
               >
                 {TAB_ICONS[tab.id] ?? <BookOpen className="w-4 h-4" aria-hidden="true" />}
@@ -318,7 +318,7 @@ export const DocumentationModal: FC<DocumentationModalProps> = ({
                 </label>
                 <div className="relative">
                   <Search
-                    className="pointer-events-none absolute left-3 top-1/2 w-4 h-4 -translate-y-1/2 text-slate-500"
+                    className="pointer-events-none absolute left-3 top-1/2 w-4 h-4 -translate-y-1/2 text-slate-400"
                     aria-hidden="true"
                   />
                   <input
@@ -327,10 +327,10 @@ export const DocumentationModal: FC<DocumentationModalProps> = ({
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Cerca un terme (p. ex. RGPD, criteri, avaluació)…"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 py-2 pl-9 pr-3 text-sm text-slate-200 placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-800 py-2 pl-9 pr-3 text-sm text-slate-200 placeholder-slate-400 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
-                <p className="mt-2 text-xs text-slate-600" aria-live="polite">
+                <p className="mt-2 text-xs text-slate-300" aria-live="polite">
                   {filteredTerms.length} de {glossary.length} termes
                 </p>
               </div>

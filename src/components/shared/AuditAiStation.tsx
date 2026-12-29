@@ -50,11 +50,6 @@ import {
   type AiErrorCategory,
 } from '../../lib/aiAuditEngine';
 import {
-  isCustomProvenance,
-  readCustomCases,
-  subscribeCustomCases,
-} from '../../lib/customCasesStore';
-import {
   clearClassroomPack,
   readClassroomPack,
   subscribeClassroomPack,
@@ -72,9 +67,6 @@ const EMPTY_DRAFT: AuditCaseDraft = { selected: [], category: null, submitted: f
 
 export default function AuditAiStation() {
   const studentId = useAuthStore((s) => s.studentId);
-  const [customCases, setCustomCases] = useState<AiAuditCase[]>(
-    () => readCustomCases().aiAuditCases
-  );
   const [pack, setPack] = useState<StoredClassroomPack | null>(() => readClassroomPack());
   const [packErrors, setPackErrors] = useState<string[]>([]);
   const [packMessage, setPackMessage] = useState<string | null>(null);
@@ -94,13 +86,6 @@ export default function AuditAiStation() {
     setProgress(next);
     if (studentId) writeAuditProgress(studentId, next);
   };
-
-  useEffect(() => {
-    const unsubscribe = subscribeCustomCases(() => {
-      setCustomCases(readCustomCases().aiAuditCases);
-    });
-    return unsubscribe;
-  }, []);
 
   useEffect(() => {
     const unsubscribe = subscribeClassroomPack(() => {
@@ -132,9 +117,11 @@ export default function AuditAiStation() {
   }, [studentId]);
 
   const packCases = useMemo(() => pack?.cases ?? [], [pack]);
+  // L'alumnat només veu els casos d'exemple + els del paquet d'aula carregat.
+  // Els esborranys locals del docent (customCases) no són visibles fins exportar-los.
   const cases: readonly AiAuditCase[] = useMemo(
-    () => mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, customCases, packCases),
-    [customCases, packCases]
+    () => mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, packCases),
+    [packCases]
   );
   const safeIndex = Math.min(Math.max(progress.index, 0), Math.max(cases.length - 1, 0));
   const current = cases[safeIndex];
@@ -151,7 +138,6 @@ export default function AuditAiStation() {
   const currentState = persisted[current.id];
   const activeRedLine = hasActiveRedLine(currentState);
   const casePassed = progress.results[current.id]?.passed === true && !activeRedLine;
-  const isCustom = isCustomProvenance(current.provenance);
   const fromPack = packCases.some((c) => c.id === current.id);
 
   const handlePackFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -442,11 +428,6 @@ export default function AuditAiStation() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {isCustom && (
-              <span className="rounded-full border border-violet-300 bg-violet-50 px-2 py-0.5 text-xs font-bold text-violet-700">
-                Cas personalitzat local
-              </span>
-            )}
             {fromPack && pack && (
               <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-700">
                 Paquet: {pack.title}
