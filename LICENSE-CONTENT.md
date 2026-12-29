@@ -17,7 +17,7 @@ Els continguts d'aquest repositori (tot el que **no** és codi font) es publique
 
 ## Reconeixement (com citar-ho)
 
-> Montañà Piqué, Josep (2026). *Sanitat-SIM Template* (v1.0.0) [Simulador web]. Institut Investigador Blanxart. <https://github.com/jmonta23-okf/sanitat-sim-template> · CC BY-SA 4.0.
+> Montañà Piqué, Josep (2026). *Sanitat-SIM Template* (versió vigent) [Simulador web]. Institut Investigador Blanxart. <https://github.com/jmonta23-okf/sanitat-sim-template> · CC BY-SA 4.0.
 
 Si adaptes o tradueixes els continguts, has de mantenir aquesta atribució, indicar els canvis i distribuir l'obra derivada sota la mateixa llicència (o una de compatible).
 

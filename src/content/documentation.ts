@@ -40,7 +40,7 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
         heading: 'Privadesa de les dades',
         paragraphs: [
           'Tot es guarda al navegador: la base de dades local (IndexedDB), el perfil d’alumne i la reflexió. L’exportació és pseudonimitzada per defecte (només codi/àlies); si el docent relaciona el codi amb un NIA, deixa de ser anònima i passa a ser dada personal identificativa.',
-          'Si necessites esborrar-ho tot (ordinador compartit, fi de pràctica), fes servir el botó «Pànic RGPD»: demana escriure ESBORRAR i buida IndexedDB, localStorage i sessionStorage. La còpia offline de l’aplicació es conserva perquè puguis continuar treballant sense xarxa.',
+          'Si necessites esborrar dades, fes servir el botó «Pànic RGPD»: demana escriure ESBORRAR. Des de la vista d’alumne esborra només les teves dades (accions, reflexió, intents i perfil) sense tocar els casos personalitzats del docent ni el paquet de l’aula; l’esborrat total del navegador (IndexedDB, localStorage i sessionStorage) és només per al docent, des del seu panell. La còpia offline de l’aplicació es conserva perquè puguis continuar treballant sense xarxa.',
         ],
       },
       {

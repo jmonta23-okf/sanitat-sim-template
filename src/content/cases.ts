@@ -1,9 +1,9 @@
 /**
  * cases.ts — casos d'exemple del motor «Audita la IA».
  *
- * Aquesta plantilla porta NOMÉS 1 cas d'exemple coherent: l'enunciat i les
+ * Aquesta plantilla porta 3 casos d'exemple coherents: l'enunciat i les
  * fonts oficials coincideixen (RGPD art. 5.1.a/c/f i art. 6; LOPDGDD art. 5).
- * Substitueix-lo pels casos del teu cicle. La procedència és honesta: sense
+ * Substitueix-los pels casos del teu cicle. La procedència és honesta: sense
  * `verified` (es mostra com a «⏳ Pendent de revisió docent» fins que una
  * persona el revisi).
  */

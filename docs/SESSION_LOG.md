@@ -270,3 +270,22 @@ abans de fusionar/pujar.
 - `npm run verify:derivative` → OK (157 tests al derivat `tes-pilot`).
 - `npm run test:e2e` → 3 tests en verd amb Chromium local.
 - Versió **1.3.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.
+
+
+---
+
+## Sessió 8 · 2026-12-29 · Completament M2/M5/M7/M8/M9/M10/M11 (v1.3.1)
+
+- **M2:** `validateProvenance` valida `verified.at` amb `isValidIsoTimestamp`; test amb el
+  resultat real de `store.review()` → `[]`.
+- **M5:** català corregit (`No pugis`, `no hi posis`, `als payloads`).
+- **M7:** `RoleSelectorModal` botó tancar `hover:text-slate-900`; ticks de Recharts a 12 px.
+- **M8:** `reflectionKey()` normalitza `trim().toUpperCase()` + test `'a01'` = `'A01'`.
+- **M9:** `DemoActivity` llegeix `readReflection(studentId)` per a la insígnia de reflexió.
+- **M10:** `parseCsvLogs` calcula `exportedAt` determinista (timestamp més recent dels logs);
+  `mergePayloads` només marca col·lisió si `addedLogs > 0`; JSDoc de `'ANONIM'`.
+- **M11:** documentació del Pànic (alumne vs global), «3 casos» a `cases.ts`/`aiAuditEngine.ts`,
+  «pseudonimitzada» a `exportSchema.ts`/ADR 0003, `LICENSE-CONTENT.md` amb «versió vigent».
+
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 14 fitxers / 166 tests · build 0,97 MB ·
+derivat OK (161 tests) · E2E 3/3.

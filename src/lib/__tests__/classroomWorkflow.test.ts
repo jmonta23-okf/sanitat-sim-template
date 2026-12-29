@@ -25,7 +25,8 @@ import {
 } from '../customCasesSchema';
 import { createCustomCasesStore } from '../customCasesStore';
 import { mergeAiAuditCases } from '../aiAuditEngine';
-import { isHumanReviewed } from '../okfGovernance';
+import { isHumanReviewed, validateProvenance } from '../okfGovernance';
+import { reflectionKey } from '../reflection';
 import { computeEvidence, type ModuleDescriptor } from '../evidence';
 import {
   buildAggregatedCsv,
@@ -617,5 +618,24 @@ describe('casos personalitzats: retirar revisió i esborrar cas', () => {
     const removed = store.remove(base.id);
     expect(removed.aiAuditCases).toHaveLength(0);
     expect(store.read().aiAuditCases).toHaveLength(0);
+  });
+});
+
+
+describe('M2 · validateProvenance accepta el resultat real de store.review()', () => {
+  it('review() desa verified.at com a timestamp ISO i validateProvenance retorna []', () => {
+    const store = createCustomCasesStore(makeStorage(), () => '2026-12-28T10:00:00.000Z');
+    const base = SAMPLE_AI_AUDIT_CASES[0];
+    store.add({ aiAuditCases: [base] });
+    const reviewed = store.review(base.id, 'docent').aiAuditCases[0];
+    expect(reviewed.provenance.verified?.at).toBe('2026-12-28T10:00:00.000Z');
+    expect(validateProvenance(reviewed.provenance)).toEqual([]);
+  });
+});
+
+describe('M8 · reflectionKey normalitza el codi d’alumne', () => {
+  it('a01 i A01 fan servir la mateixa clau', () => {
+    expect(reflectionKey('a01')).toBe(reflectionKey('A01'));
+    expect(reflectionKey(' a01 ')).toBe(reflectionKey('A01'));
   });
 });

@@ -6,8 +6,8 @@
  * categoria d'error, puntuació, falsos positius i Línia Vermella si es deixa
  * passar un error crític.
  *
- * Aquesta plantilla porta NOMÉS 1 cas d'exemple genèric (substituïble pel
- * cas del teu cicle). Cap IA s'executa en temps real (OIA-29).
+ * Aquesta plantilla porta 3 casos d'exemple genèrics (substituïbles pels
+ * casos del teu cicle). Cap IA s'executa en temps real (OIA-29).
  */
 
 import type { OfficialReference } from '../types/simulator';

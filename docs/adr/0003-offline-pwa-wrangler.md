@@ -16,7 +16,7 @@ funcionar sense instal·lació i sense dependre de serveis externs (ni Google Fo
 - **Service Worker autogenerat** al build pel plugin `sanitatSimServiceWorker()` de
   `vite.config.ts`: hash SHA-256 truncat, precache complet, navegació SPA *network-first*,
   `/assets/*` *cache-first*, `SKIP_WAITING` i neteja de cachés `sanitat-sim-*`.
-- **Dades 100 % locals** (IndexedDB amb Dexie); exportació anonimitzada per defecte.
+- **Dades 100 % locals** (IndexedDB amb Dexie); exportació pseudonimitzada per defecte.
 - **Desplegament** a Cloudflare Workers amb assets estàtics (`wrangler.jsonc`,
   `not_found_handling: "single-page-application"`) i `_headers` amb `no-cache` per a `/sw.js` i
   `/index.html`.

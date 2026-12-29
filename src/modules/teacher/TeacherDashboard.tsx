@@ -553,8 +553,8 @@ export const TeacherDashboard: FC = () => {
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11 }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                     <Tooltip />
                     <Bar dataKey="accions" fill="#1d4ed8" radius={[4, 4, 0, 0]} />
                     <Bar dataKey="errors" fill="#dc2626" radius={[4, 4, 0, 0]} />
@@ -620,7 +620,7 @@ export const TeacherDashboard: FC = () => {
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-slate-500">
           Serveix per relacionar el codi d’aula amb el número intern (NIA) sense identificar l’alumne pel nom
-          els payloads. Es desa només en aquest navegador i no s’inclou mai a l’exportació de
+          als payloads. Es desa només en aquest navegador i no s’inclou mai a l’exportació de
           l’alumnat. <strong>No hi escriguis DNI ni cap dada identificativa en clar.</strong>
         </p>
 

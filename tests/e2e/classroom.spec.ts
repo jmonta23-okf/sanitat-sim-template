@@ -212,7 +212,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Panell docent');
 
   const duplicate = JSON.parse(studentJson) as typeof studentPayload & { exportedAt: string };
-  duplicate.exportedAt = '2026-12-02T10:00:00.000Z';
+  duplicate.exportedAt = '2027-01-01T10:00:00.000Z';
   duplicate.logs = [
     ...duplicate.logs,
     {

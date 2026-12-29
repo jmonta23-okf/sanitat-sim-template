@@ -122,7 +122,7 @@ export function validateProvenance(provenance: OkfProvenance): string[] {
   if (provenance.verified) {
     if (!provenance.verified.by) errors.push('verified.by');
     else if (!ACTOR_PATTERN.test(provenance.verified.by)) errors.push('verified.by:format');
-    if (!isIsoDate(provenance.verified.at)) errors.push('verified.at');
+    if (!isValidIsoTimestamp(provenance.verified.at)) errors.push('verified.at');
     if (!provenance.verified.scope) errors.push('verified.scope');
   }
   if (provenance.sources.length === 0) errors.push('sources');

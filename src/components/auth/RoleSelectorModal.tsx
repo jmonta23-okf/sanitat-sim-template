@@ -105,7 +105,7 @@ export default function RoleSelectorModal() {
             <button
               type="button"
               onClick={closeProfileModal}
-              className="rounded-md p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-md p-1 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               aria-label="Tancar el selector de perfil"
             >
               <X size={18} />

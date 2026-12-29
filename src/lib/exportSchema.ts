@@ -2,7 +2,7 @@
  * exportSchema.ts — contracte d'exportació/importació (zod) entre l'alumne i el docent.
  *
  * · `ExportPayloadV1Schema` és el format actual (schemaVersion: 1).
- * · L'exportació és ANONIMITZADA PER DEFECTE: només hi viatja `studentId`
+ * · L'exportació és PSEUDONIMITZADA PER DEFECTE: només hi viatja `studentId`
  *   (codi/àlies) i la reflexió; el camp `studentAlias` només s'inclou si
  *   algú desactiva expressament la pseudonimització (i afegeix l'àlies).
  * · Tot és pur (sense IndexedDB) per poder-ho testar amb vitest.
@@ -94,7 +94,12 @@ export interface CreateExportParams {
   simulator?: { id: string; version: string };
 }
 
-/** Construeix i valida un ExportPayloadV1 (pseudonimització per defecte: només codi/àlies). */
+/**
+ * Construeix i valida un ExportPayloadV1 (pseudonimització per defecte: només
+ * codi/àlies). Si el codi és buit o invàlid després de `sanitizeStudentId`,
+ * el `studentId` del payload passa a ser la marca pseudonimitzada `'ANONIM'`
+ * (mai un nom real ni un identificador personal).
+ */
 export function createExportPayload(params: CreateExportParams): ExportPayloadV1 {
   const anonymized = params.anonymized ?? true;
   const reflection = (params.reflection ?? '').trim();
@@ -246,11 +251,15 @@ export function mergePayloads(payloads: readonly ExportPayloadV1[]): MergePayloa
       ...(course ? { course } : {}),
       ...(reflection ? { reflection } : {}),
     });
-    collisions.push({
-      studentId: latest.studentId,
-      sources: [...new Set(sources)],
-      addedLogs,
-    });
+    // Només és una col·lisió real si els fitxers posteriors aporten logs nous;
+    // re-importar el mateix fitxer (addedLogs === 0) no ha d'avisar.
+    if (addedLogs > 0) {
+      collisions.push({
+        studentId: latest.studentId,
+        sources: [...new Set(sources)],
+        addedLogs,
+      });
+    }
   }
 
   return { payloads: merged, collisions };
@@ -519,12 +528,18 @@ export function parseCsvLogs(text: string): CsvParseResult {
 
   if (errors.length > 0) return { ok: false, errors };
 
-  const now = new Date().toISOString();
   const payloads: ExportPayloadV1[] = [];
   for (const logs of byStudent.values()) {
+    // `exportedAt` determinista: el timestamp més recent dels logs del CSV
+    // (mai `new Date()`: el mateix CSV ha de produir sempre el mateix payload).
+    const exportedAt = logs.reduce((latest, l) => {
+      const a = Date.parse(l.timestamp);
+      const b = Date.parse(latest);
+      return Number.isNaN(b) || (!Number.isNaN(a) && a > b) ? l.timestamp : latest;
+    }, logs[0].timestamp);
     const res = parseExportPayload({
       schemaVersion: SCHEMA_VERSION,
-      exportedAt: now,
+      exportedAt,
       studentId: logs[0].studentId,
       anonymized: true,
       logs: dedupeLogs(logs),

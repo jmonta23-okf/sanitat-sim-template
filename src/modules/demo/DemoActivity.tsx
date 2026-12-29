@@ -14,6 +14,7 @@ import { getBadgeStatuses } from '../../lib/badges';
 import { logAction } from '../../lib/actionLogger';
 import { nowMs } from '../../lib/clock';
 import { attemptStore, type CaseAttemptState } from '../../lib/attemptStore';
+import { readReflection } from '../../lib/reflection';
 import {
   BREACH_ORDER,
   BREACH_STEPS,
@@ -146,9 +147,13 @@ export const DemoActivity: FC = () => {
   };
 
   const evidence = useMemo(() => computeEvidence(logs, simulatorConfig.modules), [logs]);
+  const hasReflection = useMemo(
+    () => (studentId ? readReflection(studentId).trim().length > 0 : false),
+    [studentId]
+  );
   const badges = useMemo(
-    () => getBadgeStatuses({ evidence, logs, hasReflection: false }),
-    [evidence, logs]
+    () => getBadgeStatuses({ evidence, logs, hasReflection }),
+    [evidence, logs, hasReflection]
   );
 
   return (

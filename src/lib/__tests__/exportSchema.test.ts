@@ -324,3 +324,31 @@ describe('precisió amb 0 intents i etiquetes curriculars al CSV', () => {
     expect(csv).toContain('A01;;RA1 RA2;2;0;0;;');
   });
 });
+
+
+describe('M10 · parseCsvLogs determinista i col·lisió només amb logs nous', () => {
+  it('exportedAt surt del timestamp més recent dels logs (no del rellotge)', () => {
+    const csv = [
+      'studentId;moduleId;action;timestamp;durationMs;isError;details',
+      'a01;demo;demo_check;2026-12-01T09:00:00.000Z;1200;false;primer',
+      'a01;demo;demo_procedure;2026-12-01T10:30:00.000Z;1500;false;segon',
+    ].join('\n');
+    const res1 = parseCsvLogs(csv);
+    const res2 = parseCsvLogs(csv);
+    expect(res1.ok).toBe(true);
+    if (!res1.ok || !res2.ok) return;
+    expect(res1.payloads[0].exportedAt).toBe('2026-12-01T10:30:00.000Z');
+    expect(res1.payloads[0]).toEqual(res2.payloads[0]);
+  });
+
+  it('re-importar el mateix fitxer (addedLogs 0) no marca col·lisió', () => {
+    const payload = createExportPayload({
+      studentId: 'A01',
+      exportedAt: '2026-12-01T10:00:00.000Z',
+      logs: [baseLog({ durationMs: 1000 })],
+    });
+    const merged = mergePayloads([payload, { ...payload, exportedAt: '2026-12-01T11:00:00.000Z' }]);
+    expect(merged.payloads).toHaveLength(1);
+    expect(merged.collisions).toHaveLength(0);
+  });
+});

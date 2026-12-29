@@ -204,7 +204,7 @@ export const StudentDebrief: FC = () => {
           <span>
             {reflection.length} / {REFLECTION_MAX_LENGTH} caràcters
           </span>
-          <span>Pseudonimitzada: no s’hi posis el nom ni el DNI</span>
+          <span>Pseudonimitzada: no hi posis el nom ni el DNI</span>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">

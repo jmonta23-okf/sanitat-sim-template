@@ -44,6 +44,6 @@ genèric «Audita la IA» amb un cas d’exemple.
   `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`).
 - Navegació i rutes dinàmiques a partir de `modules[]` (v1.3.0); `curriculumFramework` personalitza
   les etiquetes del peu i la documentació.
-- Tests: Vitest 14 fitxers · 162 tests; Playwright E2E 3 tests (`tests/e2e/classroom.spec.ts`);
+- Tests: Vitest 14 fitxers · 166 tests; Playwright E2E 3 tests (`tests/e2e/classroom.spec.ts`);
   verificació de derivat (`npm run verify:derivative`) al CI.
 - **MIAE v2.1:** Desenvolupament Nivell 4 (cocreació humà-IA) · Ús d’alumnat Nivell 0 (sense IA).
