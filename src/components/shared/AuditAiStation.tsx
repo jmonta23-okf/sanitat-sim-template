@@ -302,6 +302,13 @@ export default function AuditAiStation() {
     saveProgress({ ...progress, index: safeIndex + 1 });
   };
 
+  const prev = () => {
+    if (safeIndex <= 0) return;
+    setFailed(false);
+    setCaseMessage(null);
+    saveProgress({ ...progress, index: safeIndex - 1 });
+  };
+
   const retryCase = () => {
     saveProgress({
       ...progress,
@@ -315,7 +322,7 @@ export default function AuditAiStation() {
   return (
     <section className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-900">Audita la IA · cas d’exemple</h2>
+        <h2 className="text-base font-bold text-slate-900">Audita la IA · 3 casos d’exemple</h2>
         <p className="mt-1 text-xs leading-relaxed text-slate-600">
           Una «IA de propòsit general» dona respostes ben redactades i plausibles. Marca les
           afirmacions que creus <strong>falses o perilloses</strong>, tria la categoria d’error i
@@ -352,7 +359,7 @@ export default function AuditAiStation() {
               Paquet de l’aula
             </h3>
             <p className="mt-0.5 text-xs text-slate-600">
-              Si el teu docent t’ha compartit un fitxer de casos (.json), carrega’l aquí: no cal cap
+              Si el teu docent ha compartit un fitxer de casos amb tu (.json), carrega’l aquí: no cal cap
               contrasenya. Els casos s’afegeixen a la llista d’activitats.
             </p>
           </div>
@@ -625,15 +632,26 @@ export default function AuditAiStation() {
           </div>
         )}
 
-        {casePassed && safeIndex < cases.length - 1 && (
-          <button
-            type="button"
-            onClick={next}
-            className="mt-3 rounded-md bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900"
-          >
-            Següent cas →
-          </button>
-        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {safeIndex > 0 && (
+            <button
+              type="button"
+              onClick={prev}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              ← Cas anterior
+            </button>
+          )}
+          {casePassed && safeIndex < cases.length - 1 && (
+            <button
+              type="button"
+              onClick={next}
+              className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900"
+            >
+              Següent cas →
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );

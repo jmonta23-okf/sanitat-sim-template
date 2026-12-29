@@ -46,11 +46,40 @@ export function isIsoDate(value: string): boolean {
   return new Date(t).toISOString().slice(0, 10) === value;
 }
 
-/** Cert si el text és una data o un instant ISO vàlid (YYYY-MM-DD o YYYY-MM-DDTHH:MM…). */
+/** Cert si el text és una data o un instant ISO vàlid, sense rollover de dates impossibles. */
 export function isValidIsoTimestamp(value: string): boolean {
   if (isIsoDate(value)) return true;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?$/.exec(value);
+  if (!m) return false;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const hour = Number(m[4]);
+  const minute = Number(m[5]);
+  const second = m[6] ? Number(m[6]) : 0;
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  if (hour > 23 || minute > 59 || second > 59) return false;
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return false;
+  }
   return !Number.isNaN(Date.parse(value));
+}
+
+/**
+ * Fi del curs acadèmic corresponent a una data ISO: si el mes és ≥ 7 (juliol o
+ * posterior) el curs acaba el 30 de juny de l'any següent; si és ≤ 6, el 30 de
+ * juny del mateix any. Així cap cas nou no neix caducat.
+ */
+export function courseEndIso(isoDate: string): string {
+  const date = isIsoDate(isoDate) ? isoDate : TEMPLATE_DATE;
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  return month >= 7 ? `${year + 1}-06-30` : `${year}-06-30`;
 }
 
 /**
@@ -150,7 +179,7 @@ export function auditProvenance(
       at: TEMPLATE_DATE,
       scope: 'contrast amb fonts oficials i revisió automàtica inicial de la plantilla',
     },
-    staleAfter: STALE_AFTER_COURSE_2026_27,
+    staleAfter: courseEndIso(TEMPLATE_DATE),
     sources: [...sources],
   };
 }
@@ -167,7 +196,7 @@ export function importPendingProvenance(
   const at = isIsoDate(importDate) ? importDate : TEMPLATE_DATE;
   return {
     generated: { by: IMPORT_PENDING_BY, at },
-    staleAfter: STALE_AFTER_COURSE_2026_27,
+    staleAfter: courseEndIso(at),
     sources: [...sources],
   };
 }
@@ -183,7 +212,7 @@ export function unverifiedProvenance(
   const at = isIsoDate(generatedAt) ? generatedAt : TEMPLATE_DATE;
   return {
     generated: { by: 'process:template-init', at },
-    staleAfter: STALE_AFTER_COURSE_2026_27,
+    staleAfter: courseEndIso(at),
     sources: [...sources],
   };
 }

@@ -62,3 +62,13 @@ describe('buildAnkiTsv', () => {
     expect(lines).toHaveLength(terms.length);
   });
 });
+
+
+describe('sanitizeAnkiCell · fórmules', () => {
+  it('neutralitza =, +, - i @', () => {
+    expect(sanitizeAnkiCell('=1+1')).toBe("'=1+1");
+    expect(sanitizeAnkiCell(' +SUM(A1) ')).toBe("'+SUM(A1)");
+    expect(sanitizeAnkiCell('-2')).toBe("'-2");
+    expect(sanitizeAnkiCell('@foo')).toBe("'@foo");
+  });
+});

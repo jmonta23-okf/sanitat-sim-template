@@ -24,6 +24,7 @@ import {
   parseCustomCasesJson,
 } from '../customCasesSchema';
 import { createCustomCasesStore } from '../customCasesStore';
+import { parseStoredClassroomPack } from '../classroomPackStore';
 import { mergeAiAuditCases } from '../aiAuditEngine';
 import { isHumanReviewed, validateProvenance } from '../okfGovernance';
 import { reflectionKey } from '../reflection';
@@ -637,5 +638,88 @@ describe('M8 · reflectionKey normalitza el codi d’alumne', () => {
   it('a01 i A01 fan servir la mateixa clau', () => {
     expect(reflectionKey('a01')).toBe(reflectionKey('A01'));
     expect(reflectionKey(' a01 ')).toBe(reflectionKey('A01'));
+  });
+});
+
+
+describe('P1 · revalidació zod en llegir localStorage', () => {
+  it('parseStoredClassroomPack degrada qualsevol verified human: i conserva declared:', () => {
+    const base = SAMPLE_AI_AUDIT_CASES[0];
+    const withHuman = {
+      ...base,
+      id: 'cas-human-fals',
+      provenance: {
+        ...base.provenance,
+        verified: { by: 'human:docent', at: '2026-12-28', scope: 'revisió' },
+      },
+    };
+    const withDeclared = {
+      ...base,
+      id: 'cas-declarat',
+      provenance: {
+        ...base.provenance,
+        verified: {
+          by: 'declared:human:docent',
+          at: '2026-12-28',
+          scope: 'revisió declarada al paquet',
+        },
+      },
+    };
+    const parsed = parseStoredClassroomPack({
+      packId: 'pack-p1',
+      title: 'Paquet P1',
+      cycleLabel: 'Cicle',
+      createdAt: '2026-12-28T10:00:00.000Z',
+      cases: [withHuman, withDeclared, { id: 'corrupte' }],
+    });
+    expect(parsed).not.toBeNull();
+    if (!parsed) return;
+    expect(parsed.cases).toHaveLength(2);
+    const human = parsed.cases.find((c) => c.id === 'cas-human-fals');
+    const declared = parsed.cases.find((c) => c.id === 'cas-declarat');
+    expect(human?.provenance.verified).toBeUndefined();
+    expect(trustStatus(human!.provenance, '2026-12-28')).toBe('unverified');
+    expect(declared?.provenance.verified?.by).toBe('declared:human:docent');
+    expect(trustStatus(declared!.provenance, '2026-12-28')).toBe('declared-in-pack');
+  });
+
+  it('createCustomCasesStore descarta netament les entrades corruptes en llegir', () => {
+    const storage = makeStorage();
+    storage.setItem(
+      `${simulatorConfig.id}:custom-cases`,
+      JSON.stringify({ aiAuditCases: [SAMPLE_AI_AUDIT_CASES[0], { id: 'trencat' }, 42] })
+    );
+    const store = createCustomCasesStore(storage, () => '2026-12-28T10:00:00.000Z');
+    const read = store.read();
+    expect(read.aiAuditCases).toHaveLength(1);
+    expect(read.aiAuditCases[0].id).toBe(SAMPLE_AI_AUDIT_CASES[0].id);
+  });
+
+  it('CustomSourceSchema rebutja URLs javascript: o sense amfitrió', () => {
+    const base = {
+      kind: 'ai-audit',
+      id: 'cas-url',
+      title: 'Cas URL perillosa',
+      scenario: 'Escenari prou llarg per passar la validació mínima del cas.',
+      category: 'normativa',
+      statements: [
+        { text: 'Afirmació certa u.', isFalse: false, explanation: 'Explicació certa u.' },
+        { text: 'Afirmació falsa.', isFalse: true, critical: true, explanation: 'Explicació falsa.' },
+        { text: 'Afirmació certa dos.', isFalse: false, explanation: 'Explicació certa dos.' },
+        { text: 'Afirmació certa tres.', isFalse: false, explanation: 'Explicació certa tres.' },
+      ],
+      explanation: 'Explicació prou llarga del cas de prova.',
+      sources: [
+        {
+          label: 'Font',
+          organism: 'Organisme',
+          citation: 'Citació',
+          url: 'javascript:alert(1)',
+        },
+      ],
+    };
+    expect(parseCustomCasesJson(JSON.stringify({ cases: [base] }), '2026-12-28').ok).toBe(false);
+    const noHost = { ...base, sources: [{ ...base.sources[0], url: 'https://' }] };
+    expect(parseCustomCasesJson(JSON.stringify({ cases: [noHost] }), '2026-12-28').ok).toBe(false);
   });
 });

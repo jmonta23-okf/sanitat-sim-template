@@ -13,6 +13,7 @@ import { createExportPayload } from '../../lib/exportSchema';
 import { REFLECTION_MAX_LENGTH, readReflection, writeReflection } from '../../lib/reflection';
 import { datedFilename, downloadText } from '../../lib/download';
 import { useAuthStore } from '../../store/useAuthStore';
+import { DataSensitivityWarning } from '../rgpd/DataSensitivityWarning';
 
 function formatDuration(ms: number | null): string {
   if (ms === null) return '—';
@@ -99,11 +100,12 @@ export const StudentDebrief: FC = () => {
 
   return (
     <section className="space-y-4">
+      <DataSensitivityWarning />
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="mb-3 text-sm font-semibold text-slate-700">Resum d’evidències</h2>
 
         {evidence.totalActions === 0 ? (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-600">
             Encara no hi ha accions registrades per al codi {studentId || '—'}. Fes l’activitat
             d’exemple i torna aquí.
           </p>
@@ -111,15 +113,15 @@ export const StudentDebrief: FC = () => {
           <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Accions</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Accions</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{evidence.totalActions}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Errors</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Errors</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{evidence.totalErrors}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Precisió</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Precisió</p>
                 <p className="mt-1 text-lg font-bold text-emerald-700">
                   {evidence.accuracyPct === null
                     ? '—'
@@ -127,7 +129,7 @@ export const StudentDebrief: FC = () => {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Temps mitjà</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Temps mitjà</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">
                   {formatDuration(evidence.meanDurationMs)}
                 </p>
@@ -142,7 +144,7 @@ export const StudentDebrief: FC = () => {
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-100 px-3 py-2 text-xs"
                 >
                   <span className="font-semibold text-slate-700">{mod.label}</span>
-                  <span className="text-slate-500">
+                  <span className="text-slate-600">
                     {mod.gradedAttempts} intents · {mod.errors} errors
                     {mod.retries > 0 ? ` · ${mod.retries} reintents` : ''} ·{' '}
                     <Clock size={11} className="inline" aria-hidden="true" />{' '}
@@ -188,7 +190,7 @@ export const StudentDebrief: FC = () => {
         <label htmlFor="reflection" className="block text-sm font-semibold text-slate-700">
           Reflexió metacognitiva
         </label>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-slate-600">
           Què has après, què t’ha costat i què faries diferent? Es desa només en aquest navegador.
         </p>
         <textarea

@@ -61,7 +61,7 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
       {
         heading: 'Panell docent',
         paragraphs: [
-          'El panell importa fitxers .json (un per alumne) i .csv d’accions. Cada fitxer es valida amb zod, s’informa dels errors de format i els payloads del mateix codi es dedupliquen conservant l’exportació més recent.',
+          'El panell importa fitxers .json (un per alumne) i .csv d’accions. Cada fitxer es valida amb zod, s’informa dels errors de format i els payloads del mateix codi es fusionen deduplicant logs idèntics i avisant de col·lisions.',
           'Els KPIs de precisió i errors només compten els intents avaluables: els esdeveniments de sistema (completar un mòdul o reiniciar una activitat) no alteren el percentatge. El temps mitjà només es calcula amb registres que informin durationMs; si cap no en porta, es mostra «—».',
         ],
       },

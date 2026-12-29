@@ -5,8 +5,10 @@
  * professor (Moodle/Classroom).
  */
 
+import { z } from 'zod';
 import { STORAGE_PREFIX, simulatorConfig } from '../config/simulatorConfig';
 import type { AiAuditCase } from './aiAuditEngine';
+import { StoredAiAuditCaseSchema, toAiAuditCase } from './customCasesSchema';
 
 export interface StoredClassroomPack {
   packId: string;
@@ -27,23 +29,51 @@ function storageAvailable(): boolean {
   }
 }
 
-/** Llegeix el paquet d'aula carregat (null si no n'hi ha). */
+const StoredClassroomPackSchema = z.object({
+  packId: z.string().min(1).max(80),
+  title: z.string().min(3).max(140),
+  cycleLabel: z.string().max(120),
+  createdAt: z.string().max(40),
+  cases: z.array(z.unknown()).min(1).max(100),
+});
+
+/**
+ * Revalida el paquet llegit de `localStorage` amb zod cas a cas. Garanteix que
+ * cap `verified.by` no surti amb prefix `human:` (només `declared:` es conserva;
+ * qualsevol altra verificació es degrada a `unverified`).
+ */
+export function parseStoredClassroomPack(raw: unknown): StoredClassroomPack | null {
+  const header = StoredClassroomPackSchema.safeParse(raw);
+  if (!header.success) return null;
+  const cases: AiAuditCase[] = [];
+  for (const rawCase of header.data.cases) {
+    const parsed = StoredAiAuditCaseSchema.safeParse(rawCase);
+    if (!parsed.success) continue;
+    const item = toAiAuditCase(parsed.data);
+    if (item.provenance.verified && !item.provenance.verified.by.startsWith('declared:')) {
+      const rest = { ...item.provenance };
+      delete rest.verified;
+      item.provenance = rest;
+    }
+    cases.push(item);
+  }
+  if (cases.length === 0) return null;
+  return {
+    packId: header.data.packId,
+    title: header.data.title,
+    cycleLabel: header.data.cycleLabel,
+    createdAt: header.data.createdAt,
+    cases,
+  };
+}
+
+/** Llegeix el paquet d'aula carregat (null si no n'hi ha o és invàlid). */
 export function readClassroomPack(): StoredClassroomPack | null {
   if (!storageAvailable()) return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const obj = parsed as Partial<StoredClassroomPack>;
-    if (!Array.isArray(obj.cases) || typeof obj.title !== 'string') return null;
-    return {
-      packId: typeof obj.packId === 'string' ? obj.packId : 'pack',
-      title: obj.title,
-      cycleLabel: typeof obj.cycleLabel === 'string' ? obj.cycleLabel : '',
-      createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
-      cases: obj.cases,
-    };
+    return parseStoredClassroomPack(JSON.parse(raw));
   } catch {
     return null;
   }

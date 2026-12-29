@@ -8,6 +8,7 @@ import { simulatorConfig } from '../config/simulatorConfig';
 import type { AiAuditCase } from './aiAuditEngine';
 import { nowMs } from './clock';
 import { IMPORT_PENDING_BY, type OkfProvenance } from './okfGovernance';
+import { StoredAiAuditCaseSchema, toAiAuditCase } from './customCasesSchema';
 
 export interface StoredCustomCases {
   aiAuditCases: AiAuditCase[];
@@ -95,7 +96,13 @@ export function createCustomCasesStore(
       const parsed: unknown = JSON.parse(raw);
       if (parsed === null || typeof parsed !== 'object') return { ...EMPTY };
       const obj = parsed as Partial<StoredCustomCases>;
-      return { aiAuditCases: Array.isArray(obj.aiAuditCases) ? obj.aiAuditCases : [] };
+      if (!Array.isArray(obj.aiAuditCases)) return { ...EMPTY };
+      const valid: AiAuditCase[] = [];
+      for (const item of obj.aiAuditCases) {
+        const res = StoredAiAuditCaseSchema.safeParse(item);
+        if (res.success) valid.push(toAiAuditCase(res.data));
+      }
+      return { aiAuditCases: valid };
     } catch {
       return { ...EMPTY };
     }

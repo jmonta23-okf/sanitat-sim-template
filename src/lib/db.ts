@@ -8,6 +8,7 @@
  */
 
 import Dexie, { type Table } from 'dexie';
+import { simulatorConfig } from '../config/simulatorConfig';
 import type { ActionLog } from './exportSchema';
 
 export interface LogRow extends ActionLog {
@@ -18,7 +19,7 @@ export interface LogRow extends ActionLog {
 export interface AliasNiaRow {
   /** Àlies/codi d'alumne (clau primària). */
   alias: string;
-  /** Número intern d'àrea (NIA) — codi administratiu, mai DNI. */
+  /** Número d'Identificació de l'Alumne (NIA) — dada personal identificativa, mai DNI. */
   nia: string;
   /** Data ISO de l'última modificació. */
   updatedAt: string;
@@ -29,7 +30,7 @@ export class SanitatSimDB extends Dexie {
   aliasToNiaMap!: Table<AliasNiaRow, string>;
 
   constructor() {
-    super('SanitatSimDB');
+    super(`${simulatorConfig.id}-db`);
     this.version(1).stores({
       actionLogs: '++id, studentId, moduleId, timestamp',
       aliasToNiaMap: 'alias, nia',

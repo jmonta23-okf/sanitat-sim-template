@@ -7,10 +7,10 @@
  * punts o espais (Maria.Garcia, Joan Marti).
  */
 
-/** DNI (8 xifres + lletra) o NIE (X/Y/Z + 7 xifres + lletra), amb guionet opcional. */
-const DNI_OR_NIE = /^(\d{8}-?[A-Za-z]|[XYZxyz]-?\d{7}-?[A-Za-z])$/;
-/** Només 8 xifres seguides també es rebutgen (forma de DNI sense lletra). */
-const EIGHT_DIGITS = /^\d{8}$/;
+/** DNI (8 xifres + lletra) o NIE (X/Y/Z + 7 xifres + lletra), amb `-` o `_` opcionals. */
+const DNI_OR_NIE = /^(\d{8}[-_]?[A-Za-z]|[XYZxyz][-_]?\d{7}[-_]?[A-Za-z])$/;
+/** Seqüències pures de 8–9 dígits (DNI sense lletra o telèfon) també es rebutgen. */
+const DIGITS_ONLY = /^\d{8,9}$/;
 const ALLOWED_CODE = /^[A-Za-z0-9_-]{2,12}$/;
 const HAS_DIGIT = /\d/;
 /** Punt, espais, accents o signes típics d'un nom i cognoms. */
@@ -33,7 +33,7 @@ export function validateStudentCode(raw: string): StudentCodeError | null {
   const code = raw.trim();
   if (code.length === 0) return 'required';
   if (/\s/.test(code)) return 'spaces';
-  if (DNI_OR_NIE.test(code) || EIGHT_DIGITS.test(code)) return 'dni';
+  if (DNI_OR_NIE.test(code) || DIGITS_ONLY.test(code)) return 'dni';
   if (NAME_LIKE.test(code)) return 'name';
   if (code.length < 2) return 'too_short';
   if (!ALLOWED_CODE.test(code)) return 'chars';

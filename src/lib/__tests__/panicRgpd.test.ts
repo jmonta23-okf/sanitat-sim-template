@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  clearCachesSafe,
+  defaultPanicEnv,
   defaultStudentPanicEnv,
+  deleteIndexedDbSafe,
   executePanicRgpd,
   executeStudentPanic,
   type PanicEnv,
   type StudentPanicEnv,
 } from '../panicRgpd';
+import { db } from '../db';
 import { STORAGE_PREFIX, simulatorConfig } from '../../config/simulatorConfig';
 import { attemptStorageKey } from '../attemptStore';
 import { reflectionKey } from '../reflection';
@@ -131,5 +135,52 @@ describe('Pànic de l’alumne actiu vs Pànic global del docent', () => {
     expect(report.localStorage).toBe(true);
     expect(report.sessionStorage).toBe(true);
     expect(report.cachesDeleted).toBe(3);
+  });
+});
+
+
+describe('P1 · camí real d’error de deleteIndexedDbSafe / clearCachesSafe', () => {
+  it('deleteIndexedDbSafe retorna false i recull l’error si db.delete falla', async () => {
+    const spy = vi.spyOn(db, 'delete').mockRejectedValueOnce(new Error('boom IndexedDB'));
+    const errors: string[] = [];
+    const ok = await deleteIndexedDbSafe(errors);
+    spy.mockRestore();
+    expect(ok).toBe(false);
+    expect(errors.join(' ')).toContain('boom IndexedDB');
+  });
+
+  it('clearCachesSafe retorna 0 i recull l’error si cacheStorage.keys falla', async () => {
+    const errors: string[] = [];
+    const failing = {
+      keys: async () => {
+        throw new Error('caches trencades');
+      },
+      delete: async () => true,
+    } as unknown as Pick<CacheStorage, 'keys' | 'delete'>;
+    const deleted = await clearCachesSafe(errors, failing);
+    expect(deleted).toBe(0);
+    expect(errors.join(' ')).toContain('caches trencades');
+  });
+
+  it('defaultPanicEnv.deleteDatabase llança si deleteIndexedDbSafe falla (no retorna falsament èxit)', async () => {
+    const spy = vi.spyOn(db, 'delete').mockRejectedValueOnce(new Error('boom real'));
+    await expect(defaultPanicEnv.deleteDatabase()).rejects.toThrow(/boom real/);
+    spy.mockRestore();
+  });
+
+  it('defaultPanicEnv.clearCaches llança si clearCachesSafe recull errors', async () => {
+    const original = globalThis.caches;
+    const failingCaches = {
+      keys: async () => {
+        throw new Error('cache error');
+      },
+      delete: async () => true,
+    } as unknown as CacheStorage;
+    Object.defineProperty(globalThis, 'caches', { value: failingCaches, configurable: true });
+    try {
+      await expect(defaultPanicEnv.clearCaches()).rejects.toThrow(/cache error/);
+    } finally {
+      Object.defineProperty(globalThis, 'caches', { value: original, configurable: true });
+    }
   });
 });

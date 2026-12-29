@@ -6,8 +6,10 @@ import {
   TEMPLATE_VERIFIED_BY,
   TRUST_LABELS,
   auditProvenance,
+  courseEndIso,
   importPendingProvenance,
   isIsoDate,
+  isValidIsoTimestamp,
   trustStatus,
   unverifiedProvenance,
   validateProvenance,
@@ -149,5 +151,33 @@ describe('procedència de les dades d’exemple de la plantilla', () => {
       verified: { by: 'declared:human:docent', at: '2026-12-28', scope: 'paquet' },
     };
     expect(validateProvenance(declared)).toEqual([]);
+  });
+});
+
+
+describe('P1 · staleAfter dinàmic i dates ISO estrictes', () => {
+  it('courseEndIso calcula la fi de curs segons el mes', () => {
+    expect(courseEndIso('2026-07-01')).toBe('2027-06-30');
+    expect(courseEndIso('2026-12-28')).toBe('2027-06-30');
+    expect(courseEndIso('2027-01-15')).toBe('2027-06-30');
+    expect(courseEndIso('2027-06-30')).toBe('2027-06-30');
+    expect(courseEndIso('2028-03-01')).toBe('2028-06-30');
+  });
+
+  it('importPendingProvenance i unverifiedProvenance no neixen caducats el 2027-07-01', () => {
+    const p = importPendingProvenance([ref], '2027-01-15');
+    expect(p.staleAfter).toBe('2027-06-30');
+    expect(validateProvenance(p)).toEqual([]);
+    const u = unverifiedProvenance([ref], '2027-08-01');
+    expect(u.staleAfter).toBe('2028-06-30');
+    expect(validateProvenance(u)).toEqual([]);
+  });
+
+  it('isValidIsoTimestamp rebutja rollover de dates impossibles', () => {
+    expect(isValidIsoTimestamp('2026-02-31T10:00:00Z')).toBe(false);
+    expect(isValidIsoTimestamp('2026-13-01T10:00:00Z')).toBe(false);
+    expect(isValidIsoTimestamp('2026-12-28T25:00:00Z')).toBe(false);
+    expect(isValidIsoTimestamp('2026-12-28T10:00:00.000Z')).toBe(true);
+    expect(isValidIsoTimestamp('2026-12-28')).toBe(true);
   });
 });

@@ -3,13 +3,14 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { join, relative, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { buildServiceWorkerSource } from './src/lib/swSource';
+import { STORAGE_PREFIX } from './src/config/simulatorConfig';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 // ─── Utilitats del Service Worker ───
 
 /** Prefix de les cachés i dels noms de fitxer generats per l'app. */
-const CACHE_PREFIX = 'sanitat-sim-';
+const CACHE_PREFIX = `${STORAGE_PREFIX}-`;
 
 function listFiles(dir: string, base: string = dir): string[] {
   const files: string[] = [];

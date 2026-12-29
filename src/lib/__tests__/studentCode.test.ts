@@ -10,7 +10,7 @@ describe('validateStudentCode · pseudonimització estricta', () => {
   });
 
   it('rebutja DNI i NIE amb o sense guionet', () => {
-    for (const code of ['12345678Z', '12345678-Z', 'X1234567L', 'x1234567-l', '12345678']) {
+    for (const code of ['12345678Z', '12345678-Z', '12345678_Z', 'X1234567L', 'x1234567-l', 'X1234567_L', '12345678', '612345678', '123456789']) {
       expect(validateStudentCode(code), code).toBe('dni');
     }
   });

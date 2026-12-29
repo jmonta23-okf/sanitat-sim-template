@@ -116,15 +116,8 @@ export const DemoActivity: FC = () => {
       });
       setStartedAt(nowMs());
       await reload();
-      if (res.correct) {
-        await logAction({
-          studentId,
-          moduleId: DEMO_MODULE_ID,
-          action: MODULE_COMPLETE_ACTION,
-          details: `Protocol de bretxa ordenat correctament (${BREACH_ORDER.length} passos)`,
-        });
-        await reload();
-      }
+      // El `module_complete` només es registra des del botó «Marca el mòdul com
+      // a completat» (punt únic): així no es duplica mai.
     } finally {
       setBusy(false);
     }
@@ -147,6 +140,8 @@ export const DemoActivity: FC = () => {
   };
 
   const evidence = useMemo(() => computeEvidence(logs, simulatorConfig.modules), [logs]);
+  const moduleCompleted =
+    evidence.modules.find((m) => m.moduleId === DEMO_MODULE_ID)?.completed === true;
   const hasReflection = useMemo(
     () => (studentId ? readReflection(studentId).trim().length > 0 : false),
     [studentId]
@@ -170,7 +165,7 @@ export const DemoActivity: FC = () => {
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Passos disponibles
             </h3>
             <ul className="mt-2 space-y-2">
@@ -195,7 +190,7 @@ export const DemoActivity: FC = () => {
           </div>
 
           <div>
-            <h3 className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h3 className="flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-slate-600">
               <ListOrdered size={13} aria-hidden="true" /> El teu ordre
             </h3>
             {selected.length === 0 ? (
@@ -219,7 +214,7 @@ export const DemoActivity: FC = () => {
                           type="button"
                           onClick={() => removeStep(id)}
                           aria-label={`Treure el pas ${i + 1}`}
-                          className="text-slate-500 hover:text-slate-800"
+                          className="text-slate-600 hover:text-slate-800"
                         >
                           <RotateCcw size={12} aria-hidden="true" />
                         </button>
@@ -254,7 +249,7 @@ export const DemoActivity: FC = () => {
           )}
           <button
             type="button"
-            disabled={busy || !studentId || evaluation?.correct !== true}
+            disabled={busy || !studentId || evaluation?.correct !== true || moduleCompleted}
             onClick={() => void markComplete()}
             className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
@@ -294,15 +289,15 @@ export const DemoActivity: FC = () => {
           .map((mod) => (
             <div key={mod.moduleId} className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Accions</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Accions</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{mod.actions}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Errors</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Errors</p>
                 <p className="mt-1 text-lg font-bold text-slate-900">{mod.errors}</p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Precisió</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Precisió</p>
                 <p className="mt-1 text-lg font-bold text-emerald-700">
                   {mod.accuracyPct === null
                     ? '—'
@@ -310,7 +305,7 @@ export const DemoActivity: FC = () => {
                 </p>
               </div>
               <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
-                <p className="text-xs uppercase tracking-wide text-slate-500">Estat</p>
+                <p className="text-xs uppercase tracking-wide text-slate-600">Estat</p>
                 <p className="mt-1 text-sm font-bold text-slate-900">
                   {mod.completed ? 'Completat' : 'En curs'}
                 </p>

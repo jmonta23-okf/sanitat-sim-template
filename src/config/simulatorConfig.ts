@@ -14,14 +14,17 @@ import { contentGlossary } from '../content/glossary';
 import { contentReferences } from '../content/references';
 import type { SimulatorConfig } from '../types/simulator';
 
-/** Claus d'emmagatzematge local (poden quedar igual o prefixar-se amb l'`id`). */
-export const STORAGE_PREFIX = 'sanitat-sim';
+/** Identificador base del simulador: deriva STORAGE_PREFIX, la caché del SW i la BD. */
+const SIMULATOR_ID = 'sanitat-sim-template';
+
+/** Claus d'emmagatzematge local: es deriven de l'`id` del simulador. */
+export const STORAGE_PREFIX = SIMULATOR_ID;
 
 export const simulatorConfig: SimulatorConfig = {
-  id: 'sanitat-sim-template',
+  id: SIMULATOR_ID,
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.3.1',
+  version: '1.3.2',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:

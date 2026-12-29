@@ -19,7 +19,7 @@ import {
 } from './aiAuditEngine';
 import {
   IMPORT_PENDING_BY,
-  STALE_AFTER_COURSE_2026_27,
+  courseEndIso,
   importPendingProvenance,
   isValidIsoTimestamp,
   type OkfProvenance,
@@ -37,7 +37,17 @@ const CustomSourceSchema = z.object({
   url: z
     .string()
     .max(300)
-    .refine((u) => u.startsWith('https://'), { message: 'La URL ha de començar per https://' })
+    .refine(
+      (u) => {
+        try {
+          const parsed = new URL(u);
+          return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+        } catch {
+          return false;
+        }
+      },
+      { message: 'La URL ha de ser https:// vàlida amb nom d’amfitrió' }
+    )
     .optional(),
 });
 
@@ -158,7 +168,7 @@ function declaredProvenance(
       at,
       scope: 'revisió declarada al paquet d’aula (no verificada localment)',
     },
-    staleAfter: STALE_AFTER_COURSE_2026_27,
+    staleAfter: courseEndIso(at),
     sources: [...references],
   };
 }
@@ -509,7 +519,7 @@ export function parseClassroomPackJson(
   if (errors.length > 0) return { ok: false, errors };
   if (pendingCount > 0) {
     warnings.push(
-      `El paquet inclou ${pendingCount} cas(es) pendent(s) de revisió docent: es mostraran com a pendents fins que el docent els validi.`
+      `El paquet inclou ${pendingCount === 1 ? '1 cas pendent' : `${pendingCount} casos pendents`} de revisió docent: es mostraran com a pendents fins que el docent els validi.`
     );
   }
   return {
@@ -523,6 +533,92 @@ export function parseClassroomPackJson(
       reviewedCount,
       pendingCount,
       warnings,
+    },
+  };
+}
+
+
+// ─── Esquema dels casos JA PARSES desats a localStorage ──────────────────────
+
+const StoredReferenceSchema = z.object({
+  id: z.string().min(1).max(80),
+  title: z.string().min(1).max(400),
+  publisher: z.string().max(200),
+  year: z.string().max(20),
+  url: z.string().max(300).optional(),
+  note: z.string().max(600).optional(),
+});
+
+const StoredStatementSchema = z.object({
+  id: z.string().min(1).max(100),
+  text: z.string().min(5).max(500),
+  isFalse: z.boolean(),
+  critical: z.boolean().optional(),
+  explanation: z.string().min(10).max(600),
+});
+
+const StoredProvenanceSchema = z.object({
+  generated: z.object({ by: z.string().min(1).max(120), at: z.string().min(1).max(40) }),
+  verified: z
+    .object({
+      by: z.string().min(1).max(160),
+      at: z.string().min(1).max(40),
+      scope: z.string().min(1).max(300),
+    })
+    .optional(),
+  staleAfter: z.string().min(1).max(40),
+  sources: z.array(StoredReferenceSchema),
+});
+
+/** Valida un `AiAuditCase` ja construït llegit de `localStorage`. */
+export const StoredAiAuditCaseSchema = z.object({
+  id: z.string().min(3).max(60),
+  title: z.string().min(1).max(200),
+  unit: z.string().max(80),
+  scenario: z.string().min(10).max(900),
+  category: z.enum(CATEGORY_IDS),
+  statements: z.array(StoredStatementSchema).length(4),
+  explanation: z.string().min(10).max(900),
+  references: z.array(StoredReferenceSchema),
+  provenance: StoredProvenanceSchema,
+});
+
+/** Converteix un cas validat per zod al tipus intern `AiAuditCase`. */
+export function toAiAuditCase(data: z.infer<typeof StoredAiAuditCaseSchema>): AiAuditCase {
+  return {
+    id: data.id,
+    title: data.title,
+    unit: data.unit,
+    scenario: data.scenario,
+    category: data.category,
+    statements: data.statements.map((st) => ({
+      id: st.id,
+      text: st.text,
+      isFalse: st.isFalse,
+      ...(st.critical ? { critical: true } : {}),
+      explanation: st.explanation,
+    })),
+    explanation: data.explanation,
+    references: data.references.map((r) => ({
+      id: r.id,
+      title: r.title,
+      publisher: r.publisher,
+      year: r.year,
+      ...(r.url ? { url: r.url } : {}),
+      ...(r.note ? { note: r.note } : {}),
+    })),
+    provenance: {
+      generated: data.provenance.generated,
+      ...(data.provenance.verified ? { verified: data.provenance.verified } : {}),
+      staleAfter: data.provenance.staleAfter,
+      sources: data.provenance.sources.map((r) => ({
+        id: r.id,
+        title: r.title,
+        publisher: r.publisher,
+        year: r.year,
+        ...(r.url ? { url: r.url } : {}),
+        ...(r.note ? { note: r.note } : {}),
+      })),
     },
   };
 }

@@ -48,13 +48,13 @@ export const BADGES: readonly BadgeDefinition[] = [
     id: 'precision',
     icon: '🎯',
     title: 'Precisió',
-    description: `${PRECISION_MIN_CASES} cas(os) diferent(s) o més amb el 100 % d’encert i cap Línia Vermella (llindar: ${PRECISION_MIN_CASES}).`,
+    description: `${PRECISION_MIN_CASES} o més casos diferents amb el 100 % d’encert i cap Línia Vermella (llindar: ${PRECISION_MIN_CASES}).`,
   },
   {
     id: 'persistence',
     icon: '🔁',
     title: 'Constància',
-    description: `${PERSISTENCE_MIN_CASES} cas(os) diferent(s) o més treballats (llindar: ${PERSISTENCE_MIN_CASES} casos diferents).`,
+    description: `${PERSISTENCE_MIN_CASES} o més casos diferents treballats (llindar: ${PERSISTENCE_MIN_CASES} casos diferents).`,
   },
   {
     id: 'reflection',

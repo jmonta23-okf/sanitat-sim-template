@@ -71,7 +71,7 @@ tags: [simulador, formacio-professional, sanitari, okf]
 ## Governança OKF v0.3 (trust/freshness)
 
 - `verified.by` només pot començar per `human:` si una persona ha revisat el node localment. La
-  verificació automàtica determinista es marca `process:template-init`; el cas d'exemple i els casos
+  verificació automàtica determinista es marca `process:template-init`; els 3 casos d'exemple i els casos
   importats pel docent **no** porten `verified` (queden `unverified` → «⏳ Pendent de revisió
   docent»). Les revisions declarades dins un `ClassroomPack` es marquen `declared:` (`declared-in-pack`).
   `machine-confirmed` només s'usa quan hi ha hagut una comprovació determinista real.

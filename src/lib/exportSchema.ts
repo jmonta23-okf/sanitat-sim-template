@@ -11,7 +11,7 @@
 import { z } from 'zod';
 import { simulatorConfig } from '../config/simulatorConfig';
 import { gradableLogs, summarizeAttempts } from './analytics';
-import { isValidStudentCode } from './studentCode';
+import { isValidStudentCode, validateStudentCode } from './studentCode';
 
 export const SCHEMA_VERSION = 1;
 export const REFLECTION_MAX = 1000;
@@ -130,7 +130,7 @@ const issueToText = (issue: { path: ReadonlyArray<PropertyKey>; message: string 
 };
 
 export type ParseResult =
-  | { ok: true; payload: ExportPayloadV1 }
+  | { ok: true; payload: ExportPayloadV1; warnings: string[] }
   | { ok: false; errors: string[] };
 
 /** Valida un objecte ja desserialitzat contra el schema v1. */
@@ -142,7 +142,17 @@ export function parseExportPayload(input: unknown): ParseResult {
   if (!res.success) {
     return { ok: false, errors: res.error.issues.map(issueToText) };
   }
-  return { ok: true, payload: res.data };
+  const warnings: string[] = [];
+  const id = res.data.studentId;
+  if (id !== 'ANONIM') {
+    const codeError = validateStudentCode(id);
+    if (codeError !== null) {
+      warnings.push(
+        `El codi d'alumne «${id}» no segueix el format recomanat (${codeError}): revisa'l abans de compartir-lo.`
+      );
+    }
+  }
+  return { ok: true, payload: res.data, warnings };
 }
 
 /** Valida un text JSON (fitxer importat) contra el schema v1. */
@@ -294,7 +304,8 @@ export function formatDecimal(value: number, decimals = 1): string {
  */
 export function csvCell(value: string): string {
   let v = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(v)) v = `'${v}`;
+  // Neutralitza fórmules fins i tot amb espais o salts inicials (" =1+1", "\n=1+1").
+  if (/^\s*[=+\-@]/.test(v) || /^[\t\r]/.test(v)) v = `'${v}`;
   return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 

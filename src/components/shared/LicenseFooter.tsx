@@ -16,7 +16,7 @@ export const LicenseFooter: FC = () => {
   return (
     <footer className="mt-6 space-y-2 border-t border-slate-200 pt-3 text-xs leading-relaxed text-slate-600">
       <p>
-        <strong className="text-slate-500">{simulatorConfig.name}</strong> v{simulatorConfig.version} ·{' '}
+        <strong className="text-slate-600">{simulatorConfig.name}</strong> v{simulatorConfig.version} ·{' '}
         {simulatorConfig.cycle} · Marc curricular {simulatorConfig.curriculumFramework} ({labels.unit}{' '}
         / {labels.outcome} / {labels.criteria})
       </p>

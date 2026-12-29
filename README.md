@@ -102,7 +102,7 @@ npm run preview        # serveix dist/
 | `npm run preview` | Serveix `dist/` |
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
-| `npm test` | Vitest (14 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`) |
+| `npm test` | Vitest (15 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `baseContentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`) |
 | `npm run test:e2e` | Playwright (Chromium): `tests/e2e/classroom.spec.ts` amb servidor local que simula la redirecció `308 /index.html → /` de Cloudflare; flux complet docent → alumne, offline i Pànic. En local dins Docker: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome npm run test:e2e` |
 | `npm run test:watch` | Vitest en mode watch |
 | `npm run verify:derivative` | Copia el projecte a un directori temporal, hi sobreescriu `simulatorConfig.ts` i `src/content/` amb un derivat fictici (`tes-pilot`) i hi executa `tsc -b`, `vitest run` i `vite build` (al CI demostra que personalitzar no trenca res) |
@@ -129,7 +129,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 | Exportació | `src/lib/exportSchema.ts` (zod v1, `anonymized: true` per defecte, `dedupeLogs`, `buildAggregatedCsv` amb BOM UTF-8 + `;` + `,`), `src/lib/reflection.ts` |
 | Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent), `src/lib/actionLogger.ts`, `src/lib/analytics.ts` (intents avaluables vs esdeveniments de sistema), `src/lib/attemptStore.ts` (intents i Línies Vermelles persistents) |
 | Governança OKF v0.3 | `src/lib/okfGovernance.ts` (`OkfProvenance`, `trustStatus`, `validateProvenance`, `auditProvenance`, `importPendingProvenance`), `src/lib/sampleContent.ts`, `src/components/shared/TrustBadge.tsx` |
-| Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 1 cas d'exemple) i `src/components/shared/AuditAiStation.tsx` |
+| Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 3 casos d'exemple) i `src/components/shared/AuditAiStation.tsx` |
 | Factor Montse | `src/lib/customCasesSchema.ts` (zod: casos + `ClassroomPackV1Schema`), `src/lib/customCasesStore.ts` (revisió humana local), `src/lib/classroomPackStore.ts` (paquet carregat per l'alumne), bloc «Casos personalitzats» al panell docent, botó «Carregar paquet de l'aula» a l'estació, `docs/PAQUET_LLM_CASOS.md` |
 | Glossari i Anki | `src/lib/glossaryAnki.ts` (`<id>-glossari-anki.tsv`), flashcards al `DocumentationModal` |
 | Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
@@ -157,17 +157,17 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 - Els JSON/CSV de l'alumnat **no s'han de pujar a eines d'IA externes**.
 - Cap petició externa: sense Google Fonts (tipografies del sistema), sense analítica, sense CDN.
 - **MIAE v2.1:** Desenvolupament **Nivell 4** (cocreació humà-IA) · Ús d'alumnat **Nivell 0** (sense IA).
-- **OKF v0.3 (trust/freshness):** les referències i el cas d'exemple porten procedència estructurada **sense `verified`** (`unverified` → «⏳ Pendent de revisió docent», `staleAfter: 2027-06-30`) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent local; els casos personalitzats queden pendents (`process:teacher-import-pending`); les revisions declarades dins un `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`), no verificades localment.
+- **OKF v0.3 (trust/freshness):** les referències i els 3 casos d'exemple porten procedència estructurada **sense `verified`** (`unverified` → «⏳ Pendent de revisió docent», `staleAfter` calculat amb `courseEndIso()` segons el curs) amb un xip visible (`TrustBadge`). Només el prefix `human:` compta com a revisió docent local; els casos personalitzats queden pendents (`process:teacher-import-pending`); les revisions declarades dins un `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`), no verificades localment.
 - **Glossari:** commutador **Llista / Targetes (Flashcards)** amb «Encara no la sé» i exportació **Anki `.tsv`** (UTF-8 BOM).
 - **Avaluació fiable:** la precisió i els errors només compten intents avaluables; les insígnies exigeixen casos diferents i es bloquegen amb Línies Vermelles. Els casos importats queden «Pendent de revisió docent» fins que el docent titular els valida.
 - **Pànic RGPD:** l'alumne esborra les seves pròpies dades; el docent pot fer l'esborrat total del navegador des del seu panell. Sempre es **preserva la còpia offline del Service Worker** perquè l'app continuï funcionant sense xarxa.
-- **CSV segur:** neutralitza fórmules (`=`, `+`, `-`, `@`, tabulador) i inclou la columna **NIA** resolta des del mapa local àlies↔NIA (o `—`).
+- **CSV segur:** neutralitza fórmules (`=`, `+`, `-`, `@`, tabulador i salts/espais inicials) i, **només si el docent activa expressament el checkbox** (opt-in), inclou la columna **NIA** resolta des del mapa local àlies↔NIA (o `—`); per defecte el CSV surt **sense NIA**.
 
 ---
 
 ## Qualitat
 
-`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 14 fitxers · 166 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
+`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 15 fitxers · 181 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
 
 El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no arrossegui restes d'altres simuladors anteriors, dominis escolars, IPs internes de xarxa local ni peticions a Google Fonts.
 
@@ -178,6 +178,8 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Codi: **GNU GPL v3.0** (`LICENSE`).
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
+
+**Versió:** v1.3.2 (2026-12-29) — Sprint P1/P2 de l'auditoria independent: propagació real d'errors al Pànic RGPD, neutralització de fórmules CSV amb espais/salts i a Anki, bloqueig de DNI/NIE amb `_` i telèfons de 9 dígits, revalidació zod de `localStorage` (paquets i casos), enllaços només http(s), `module_complete` únic a la demo, `staleAfter` dinàmic amb `courseEndIso()` i timestamps ISO estrictes, contrast AA i textos/documentació alineats (RIA 2026/1744, TRLPI art. 13/32, NIA, 3 casos), `contentLegal` desacoblat del contingut base i E2E ampliat (F5 docent, `declared-in-pack`, esborrany local invisible).
 
 **Versió:** v1.3.1 (2026-12-29) — Completament M2/M5/M7/M8/M9/M10/M11: `validateProvenance` accepta timestamps ISO de `store.review()`, correccions de català, contrast del botó tancar i ticks Recharts a 12 px, `reflectionKey` normalitzada, insígnia de reflexió real a `DemoActivity`, `parseCsvLogs` determinista i col·lisió només amb logs nous, i documentació/comentaris alineats (Pànic, 3 casos, pseudonimització, llicència). Decisions humanes post-Sprint B: `DemoActivity` només permet marcar el mòdul com a completat amb l'avaluació correcta; l'alumnat d'`AuditAiStation` veu només els casos d'exemple + el paquet d'aula (mai esborranys locals del docent); el panell docent incorpora «Retirar revisió» i «Esborrar cas» individuals; `NOTICE.md` amb la redacció exacta del RIA + Reglament (UE) 2026/1744 (art. 4/5: 2/02/2025 · art. 50: 2/08/2026 · Annex III: 2/12/2027 · Annex I: 2/08/2028); icones PNG 192/512 (`any` + `maskable`) generades amb `scripts/generate-icons.py` (Pillow, eina de desenvolupament, sense dependències de runtime); `validateProvenance` amb prefixos d'actor, ordre de dates i duplicats; focus trap real al diàleg de Pànic RGPD; contrast AA al modal de Documentació; `meanDurationMs` només amb intents avaluables i `exportAliasMap` amb `csvCell`.
 

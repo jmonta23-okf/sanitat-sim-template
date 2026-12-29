@@ -105,16 +105,34 @@ export async function clearCachesSafe(
   }
 }
 
-/** Entorn real del navegador (el que fa servir el botó de pànic). */
+/**
+ * Entorn real del navegador (el que fa servir el botó de pànic).
+ * Propaga l'array `errors` de `deleteIndexedDbSafe` / `clearCachesSafe` i
+ * llança si alguna part falla, perquè `executePanicRgpd()` no retorni mai
+ * falsament `indexedDb: true, errors: []`.
+ */
 export const defaultPanicEnv: PanicEnv = {
-  deleteDatabase: () => deleteIndexedDbSafe().then(() => undefined),
+  deleteDatabase: async () => {
+    const errors: string[] = [];
+    const ok = await deleteIndexedDbSafe(errors);
+    if (!ok || errors.length > 0) {
+      throw new Error(errors.join(' · ') || 'No s’ha pogut esborrar IndexedDB.');
+    }
+  },
   clearLocalStorage: () => {
     globalThis.localStorage?.clear();
   },
   clearSessionStorage: () => {
     globalThis.sessionStorage?.clear();
   },
-  clearCaches: () => clearCachesSafe(),
+  clearCaches: async () => {
+    const errors: string[] = [];
+    const deleted = await clearCachesSafe(errors);
+    if (errors.length > 0) {
+      throw new Error(errors.join(' · '));
+    }
+    return deleted;
+  },
 };
 
 /**
@@ -186,7 +204,14 @@ export function defaultStudentPanicEnv(studentId: string): StudentPanicEnv {
   return {
     deleteStudentData: async () => {
       if (!id) return;
-      await db.actionLogs.where('studentId').equals(id).delete();
+      // Cerca insensible a majúscules: si algun registre antic és en minúscules,
+      // també s'esborra.
+      const rows = await db.actionLogs.toArray();
+      const ids = rows
+        .filter((row) => row.studentId.trim().toUpperCase() === id)
+        .map((row) => row.id)
+        .filter((rowId): rowId is number => typeof rowId === 'number');
+      if (ids.length > 0) await db.actionLogs.bulkDelete(ids);
     },
     clearStudentLocal: () => {
       const ls = globalThis.localStorage;

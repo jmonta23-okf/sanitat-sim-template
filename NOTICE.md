@@ -10,8 +10,9 @@
 
 > **Reglament (UE) 2024/1689 d'Intel·ligència Artificial (RIA / AI Act)** — obligacions de transparència per a sistemes d'IA (art. 50) i calendari d'aplicació establert amb el **Reglament (UE) 2026/1744** (*Digital Omnibus on AI*):
 >
-> - **Art. 4 (alfabetització en IA) i art. 5 (pràctiques prohibides): 2 de febrer de 2025.**
+> - **Art. 5 (pràctiques prohibides) i art. 4 (alfabetització en IA) en la seva redacció inicial: 2 de febrer de 2025.** El **Reglament (UE) 2026/1744** en fixa la redacció aplicable des del **27 de juliol de 2026** (art. 4, alfabetització en IA).
 > - **Art. 50 (obligacions de transparència): 2 d'agost de 2026.**
+> - **2 de desembre de 2026:** entren en vigor les **noves pràctiques prohibides de l'art. 5(1)(ba)–(bb)** i finalitza la pròrroga de l'**art. 111(4)** pel que fa al **marcatge de l'art. 50.2**.
 > - **Annex III (sistemes d'IA d'alt risc, inclosa l'educació): 2 de desembre de 2027.**
 > - **Annex I (sistemes d'IA d'alt risc integrats en productes): 2 d'agost de 2028.**
 >
@@ -37,7 +38,7 @@ Per tant, l'aplicació no constitueix un «sistema d'IA» sotmès a obligacions 
 | **OIA-07** | **Declaració visible**: aquesta nota i el `LicenseFooter` de la interfície declaren l'absència d'IA en temps d'execució. |
 | **OIA-29** | Els casos d'«Audita la IA» són **exemples estàtics**; cap IA s'executa en temps real i les dades d'alumnes no es pugen a eines externes. |
 | **MIAE v2.1** | **Desenvolupament: Nivell 4** (cocreació humà-IA amb revisió docent final) · **Alumnat: Nivell 0** (sense IA). |
-| **OKF v0.3** | **Trust/freshness**: les referències i el cas d'exemple porten `OkfProvenance` (`generated`, `staleAfter`, `sources`) **sense `verified`** → estat `unverified` («⏳ Pendent de revisió docent»). Només el prefix `human:` compta com a revisió docent feta localment; els casos importats queden pendents (`process:teacher-import-pending`) i les revisions declarades dins d'un `ClassroomPack` es marquen `declared:` (`declared-in-pack`, «📄 Revisió declarada al fitxer», no verificada localment). `process:template-init` només s'usa si hi ha hagut una comprovació determinista real. |
+| **OKF v0.3** | **Trust/freshness**: les referències i els 3 casos d'exemple porten `OkfProvenance` (`generated`, `staleAfter`, `sources`) **sense `verified`** → estat `unverified` («⏳ Pendent de revisió docent»). Només el prefix `human:` compta com a revisió docent feta localment; els casos importats queden pendents (`process:teacher-import-pending`) i les revisions declarades dins d'un `ClassroomPack` es marquen `declared:` (`declared-in-pack`, «📄 Revisió declarada al fitxer», no verificada localment). `process:template-init` només s'usa si hi ha hagut una comprovació determinista real. |
 
 ### 1.2 Ús d'IA durant el desenvolupament (MIAE v2.1 · Nivell 4)
 
@@ -73,10 +74,10 @@ Aquesta plantilla s'alinea amb aquestes orientacions: cap decisió avaluativa au
 
 ---
 
-## 3. Propietat intel·lectual i dret de cita (art. 32 TRLPI)
+## 3. Propietat intel·lectual, normativa i dret de cita (art. 13 i art. 32 TRLPI)
 
-- El text de la normativa citada (RGPD, LOPDGDD, LO 3/2022, RD 659/2023, etc.) és **domini públic normatiu** o citació formativa de fonts oficials.
-- Les cites literals breus es fan a títol de **cita docent** emparada per l'**article 32 TRLPI** (dret de cita), amb finalitat il·lustrativa i docent, indicant la font.
+- **Art. 13 TRLPI (exclusió de protecció):** les **disposicions legals o reglamentàries** i els seus actes, acords, deliberacions i resolucions oficials **no són objecte de propietat intel·lectual**. El text de la normativa citada (RGPD, LOPDGDD, LO 3/2022, RD 659/2023, etc.) es cita per aquesta via, com a dret vigent.
+- **Art. 32 TRLPI (cita i il·lustració docent):** per a la resta d'obres divulgades (manuals, guies, articles), les cites literals breus es fan a títol de **cita docent** amb finalitat il·lustrativa o docent, indicant la font i l'autoria.
 - La resta de continguts didàctics, escenaris, textos i dades d'exemple són originals de l'autor, sota CC BY-SA 4.0.
 
 ---

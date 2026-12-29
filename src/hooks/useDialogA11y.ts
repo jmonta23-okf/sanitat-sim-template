@@ -54,12 +54,13 @@ export function useDialogA11y<T extends HTMLElement = HTMLDivElement>(
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement as HTMLElement | null;
+      const onContainer = active === dialogRef.current;
       if (event.shiftKey) {
-        if (!active || active === first || !dialogRef.current?.contains(active)) {
+        if (!active || onContainer || active === first || !dialogRef.current?.contains(active)) {
           event.preventDefault();
           last.focus();
         }
-      } else if (!active || active === last) {
+      } else if (!active || onContainer || active === last) {
         event.preventDefault();
         first.focus();
       }

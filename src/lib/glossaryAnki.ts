@@ -12,12 +12,16 @@ import type { GlossaryTerm } from '../types/simulator';
 
 export const ANKI_FILENAME = `${simulatorConfig.id}-glossari-anki.tsv`;
 
-/** Col·lapsa tabuladors i salts de línia a un sol espai. */
+/**
+ * Col·lapsa tabuladors i salts de línia a un sol espai i neutralitza fórmules
+ * (=, +, -, @) prefixant un `'` perquè Anki/Excel no les interpreti.
+ */
 export function sanitizeAnkiCell(value: string): string {
-  return String(value ?? '')
+  const clean = String(value ?? '')
     .replace(/[\t\r\n]+/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();
+  return /^[=+\-@]/.test(clean) ? `'${clean}` : clean;
 }
 
 /** Text de la cara frontal: terme català i, si n'hi ha, equivalents. */

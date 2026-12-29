@@ -4,6 +4,7 @@ import {
   REFLECTION_MAX,
   buildAggregatedCsv,
   createExportPayload,
+  csvCell,
   dedupeLogs,
   dedupePayloads,
   mergePayloads,
@@ -350,5 +351,30 @@ describe('M10 · parseCsvLogs determinista i col·lisió només amb logs nous', 
     const merged = mergePayloads([payload, { ...payload, exportedAt: '2026-12-01T11:00:00.000Z' }]);
     expect(merged.payloads).toHaveLength(1);
     expect(merged.collisions).toHaveLength(0);
+  });
+});
+
+
+describe('P1 · csvCell neutralitza fórmules amb espais o salts inicials', () => {
+  it('neutralitza "\n=1+1" i " =1+1"', () => {
+    expect(csvCell('\n=1+1')).toBe(`"'\n=1+1"`);
+    expect(csvCell(' =1+1')).toBe("' =1+1");
+    expect(csvCell('\t+SUM(A1)')).toBe("'\t+SUM(A1)");
+    expect(csvCell('  @foo')).toBe("'  @foo");
+  });
+
+  it('parseExportPayload avisa d’un studentId sospitós però accepta ANONIM sense avís', () => {
+    const suspicious = createExportPayload({
+      studentId: 'A01',
+      logs: [baseLog()],
+      exportedAt: '2026-12-01T10:05:00.000Z',
+    });
+    const withBad = parseExportPayload({ ...suspicious, studentId: 'Maria.Garcia' });
+    expect(withBad.ok).toBe(true);
+    if (withBad.ok) expect(withBad.warnings.join(' ')).toContain('Maria.Garcia');
+
+    const anon = parseExportPayload({ ...suspicious, studentId: 'ANONIM' });
+    expect(anon.ok).toBe(true);
+    if (anon.ok) expect(anon.warnings).toEqual([]);
   });
 });

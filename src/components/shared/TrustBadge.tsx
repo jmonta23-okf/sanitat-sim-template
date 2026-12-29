@@ -32,7 +32,7 @@ export const TrustBadge: FC<TrustBadgeProps> = ({ provenance, todayIso, classNam
       title={`Revisió docent: ${verifiedBy} · data límit de revisió: ${provenance.staleAfter}`}
     >
       {TRUST_LABELS[status]}
-      <span className="font-normal opacity-70">· {provenance.staleAfter}</span>
+      <span className="font-normal">· {provenance.staleAfter}</span>
     </span>
   );
 };

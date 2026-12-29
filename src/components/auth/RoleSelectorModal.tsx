@@ -97,7 +97,7 @@ export default function RoleSelectorModal() {
             <h2 id="role-selector-title" className="text-lg font-bold text-slate-900">
               {hasSelectedProfile ? 'Canviar de perfil' : `Benvinguda a ${simulatorConfig.shortName}`}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Les dades es guarden només en aquest navegador. No s’envien a cap servidor.
             </p>
           </div>
@@ -140,7 +140,7 @@ export default function RoleSelectorModal() {
                     {opt.icon}
                     {opt.label}
                   </span>
-                  <span className="mt-1 block text-xs text-slate-500">{opt.hint}</span>
+                  <span className="mt-1 block text-xs text-slate-600">{opt.hint}</span>
                 </button>
               );
             })}
@@ -196,8 +196,8 @@ export default function RoleSelectorModal() {
                   <code>VITE_TEACHER_PIN</code> abans d’usar-lo amb alumnat.
                 </p>
               )}
-              <p className="text-xs text-slate-500">
-                El PIN és un <strong>bloqueig d’UX en el client</strong>, no una seguretat
+              <p className="text-xs text-slate-600">
+                El PIN és un <strong>bloqueig d’UX al navegador</strong>, no una seguretat
                 criptogràfica: impedeix que l’alumnat entri al panell docent per accident. La
                 sessió docent es tanca en tancar la pestanya.
               </p>

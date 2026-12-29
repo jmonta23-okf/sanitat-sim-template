@@ -88,6 +88,9 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   page,
   context,
 }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (err) => pageErrors.push(err.message));
+
   // ── 1. Docent: PIN, avís de PIN d'exemple i importació amb fonts pròpies ──
   await page.goto('/');
   await loginRole(page, 'Docent', '1234');
@@ -136,6 +139,8 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activitat d’exemple');
 
   await page.getByRole('button', { name: /Audita la IA/ }).click();
+  // Un esborrany local del docent NO s'ha de veure com a alumne: només 3 casos d'exemple
+  await expect(page.getByText(/Cas 1 \/ 3/)).toBeVisible();
   await page
     .locator('label', { hasText: 'Carregar paquet de l’aula' })
     .locator('input[type=file]')
@@ -168,6 +173,26 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/cas superat/)).toBeVisible();
+
+  // Cas 2 (minimització) i cas 3 (bretxa) fins arribar al cas del paquet
+  await page.getByRole('button', { name: 'Següent cas →' }).click();
+  await page.locator('button', { hasText: 'Recollim totes les dades possibles' }).click();
+  await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
+  await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
+  await expect(page.getByText(/cas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent cas →' }).click();
+  await page.locator('button', { hasText: 'Si la bretxa no inclou el DNI' }).click();
+  await page.getByRole('button', { name: 'Seguretat / Línia Vermella' }).click();
+  await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
+  await expect(page.getByText(/cas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent cas →' }).click();
+  await expect(page.getByText(/Cas 4 \/ 4/)).toBeVisible();
+  await expect(page.getByText(/Revisió declarada al fitxer/)).toBeVisible();
+  // Botó «← Cas anterior»
+  await page.getByRole('button', { name: '← Cas anterior' }).click();
+  await expect(page.getByText(/Cas 3 \/ 4/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent cas →' }).click();
+  await expect(page.getByText(/Cas 4 \/ 4/)).toBeVisible();
 
   // ── 3. Activitat procedimental (4 passos ordenables) ──
   await page.getByRole('button', { name: 'Activitat d’exemple' }).click();
@@ -250,6 +275,12 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   ]);
   await expect(page.getByTestId('collision-warning')).toContainText('HBD01');
 
+  // F5 docent: les sessions importades sobreviuen (sessionStorage)
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Panell docent');
+  await expect(page.getByTestId('collision-warning')).toContainText('HBD01');
+  await expect(page.getByText('HBD01').first()).toBeVisible();
+
   const [csvDownload] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Exporta el CSV agregat' }).click(),
@@ -285,4 +316,5 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(roleDialog).toBeVisible({ timeout: 20_000 });
   await expect(roleDialog).toContainText('Alumne');
   await context.setOffline(false);
+  expect(pageErrors).toEqual([]);
 });

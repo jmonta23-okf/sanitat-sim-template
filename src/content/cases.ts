@@ -126,9 +126,9 @@ export const contentAiAuditCases: readonly AiAuditCase[] = [
       },
       {
         id: 'bretxa-s3',
-        text: 'Si hi ha risc per als drets i llibertats de les persones, cal notificar-ho a l’autoritat de control en 72 hores (RGPD, art. 33).',
+        text: 'Si hi ha risc per als drets i llibertats de les persones, cal notificar-ho a l’autoritat de control en 72 hores (RGPD, art. 33), a menys que sigui improbable que constitueixi un risc.',
         isFalse: false,
-        explanation: 'Cert: l’art. 33.1 del RGPD fixa el termini de 72 hores des que se’n té coneixement.',
+        explanation: 'Cert: l’art. 33.1 del RGPD fixa el termini de 72 hores des que se’n té coneixement, «a menys que sigui improbable que constitueixi un risc».',
       },
       {
         id: 'bretxa-s4',

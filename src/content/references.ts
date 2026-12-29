@@ -21,7 +21,7 @@ export const contentReferences: readonly OfficialReference[] = [
     publisher: 'Boletín Oficial del Estado (DOUE L 119, 4.5.2016)',
     year: '2016',
     url: 'https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807',
-    note: 'Art. 5.1.a, 5.1.c i 5.1.f: licitud, minimització i integritat i confidencialitat; art. 6: licitud del tractament.',
+    note: 'Art. 5.1.a, 5.1.c, 5.1.e i 5.1.f: licitud, minimització, limitació del termini de conservació i integritat i confidencialitat; art. 6: licitud del tractament; art. 33: notificació de bretxes de seguretat.',
   },
   {
     id: 'lopdgdd',

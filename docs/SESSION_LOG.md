@@ -289,3 +289,28 @@ abans de fusionar/pujar.
 
 Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 14 fitxers / 166 tests · build 0,97 MB ·
 derivat OK (161 tests) · E2E 3/3.
+
+
+---
+
+## Sessió 9 · 2026-12-29 · Sprint v1.3.2 — P1/P2 de l'auditoria independent
+
+- **P1.1 Pànic:** `defaultPanicEnv` propaga `errors` de `deleteIndexedDbSafe`/`clearCachesSafe` i
+  llança en cas de fallada; `defaultStudentPanicEnv` esborra logs amb cerca insensible a
+  majúscules; tests reals dels camins d'error.
+- **P1.2 CSV:** `csvCell` neutralitza fórmules amb espais/salts inicials; `sanitizeAnkiCell` també.
+- **P1.3 Codis:** `DNI_OR_NIE` admet `-`/`_`; es rebutgen 8–9 dígits (telèfons);
+  `parseExportPayload` retorna avisos per codis sospitosos sense trencar `'ANONIM'`.
+- **P1.4 Stores:** `readClassroomPack` revalida amb zod cas a cas i degrada qualsevol `human:`
+  a `unverified`; `customCasesStore` descarta entrades corruptes; `ReferenceList` només http(s);
+  `CustomSourceSchema` valida URL amb `new URL` i amfitrió.
+- **P1.5 Demo:** el `module_complete` només es registra des del botó (sense duplicats).
+- **P1.6 Governança:** `courseEndIso()` per a `staleAfter` dinàmic; `isValidIsoTimestamp` rebutja
+  rollover (2026-02-31).
+- **P1.7 AA i textos:** contrast en fons clars, `TrustBadge` sense `opacity-70`,
+  `DataSensitivityWarning` al resum de l'alumne, NIA opt-in clar, RIA 2026/1744 i TRLPI 13/32.
+- **P1.8 Tests:** `contentLegal` genèric + `baseContentLegal` literal (retirat al derivat);
+  E2E amb `pageerror`, F5 docent, xip `declared-in-pack`, «← Cas anterior» i esborrany local invisible.
+- **P2:** derivabilitat de `STORAGE_PREFIX`/`CACHE_PREFIX`/BD des de l'`id`, NIA a `db.ts`/panell,
+  cites art. 5.1.e/33 i literalitat art. 33.1, català i pluralització real, botó anterior i
+  `Shift+Tab` des del contenidor del diàleg.

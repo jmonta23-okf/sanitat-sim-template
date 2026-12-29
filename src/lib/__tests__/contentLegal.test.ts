@@ -1,5 +1,10 @@
 /**
- * contentLegal.test.ts — rigor jurídic del cas d'exemple i de les referències.
+ * contentLegal.test.ts — invariants estructurals genèrics del contingut
+ * (vàlids per a la plantilla base i per a qualsevol simulador derivat).
+ *
+ * Les comprovacions literals de les cites RGPD/LOPDGDD de la plantilla base
+ * viuen a `baseContentLegal.test.ts` (que `verify-derivative.mjs` retira al
+ * derivat temporal).
  */
 
 import { describe, expect, it } from 'vitest';
@@ -7,65 +12,41 @@ import { contentAiAuditCases } from '../../content/cases';
 import { contentReferences } from '../../content/references';
 import { trustStatus } from '../okfGovernance';
 
-const rgpd = contentReferences.find((r) => r.id === 'rgpd');
-const lopdgdd = contentReferences.find((r) => r.id === 'lopdgdd');
-
-describe('referències oficials (BOE/DOUE)', () => {
-  it('el RGPD apunta al document DOUE-L-2016-80807 amb el títol literal', () => {
-    expect(rgpd).toBeDefined();
-    expect(rgpd?.url).toBe('https://www.boe.es/buscar/doc.php?id=DOUE-L-2016-80807');
-    expect(rgpd?.title.startsWith('Reglamento (UE) 2016/679 del Parlamento Europeo y del Consejo')).toBe(
-      true
-    );
-    expect(rgpd?.note).toContain('5.1.a');
-    expect(rgpd?.note).toContain('5.1.c');
-    expect(rgpd?.note).toContain('5.1.f');
-    expect(rgpd?.note).toContain('art. 6');
-  });
-
-  it('la LOPDGDD apunta a l’art. 5 (Deber de confidencialidad) del BOE-A-2018-16673', () => {
-    expect(lopdgdd).toBeDefined();
-    expect(lopdgdd?.url).toBe('https://www.boe.es/buscar/act.php?id=BOE-A-2018-16673#a5');
-    expect(lopdgdd?.title).toBe(
-      'Ley Orgánica 3/2018, de 5 de diciembre, de Protección de Datos Personales y garantía de los derechos digitales'
-    );
-    expect(lopdgdd?.note).toBe('Art. 5: Deber de confidencialidad.');
-  });
-
-  it('cap referència no cita l’art. 11 de la LOPDGDD com a difusió de dades', () => {
+describe('referències oficials · invariants estructurals', () => {
+  it('hi ha referències amb id únic, títol, organisme, any i URL https', () => {
+    expect(contentReferences.length).toBeGreaterThan(0);
+    const ids = new Set<string>();
     for (const ref of contentReferences) {
-      expect(ref.note ?? '').not.toContain('Art. 11');
+      expect(ref.id.length).toBeGreaterThan(0);
+      expect(ids.has(ref.id), ref.id).toBe(false);
+      ids.add(ref.id);
+      expect(ref.title.trim().length).toBeGreaterThan(5);
+      expect(ref.publisher.trim().length).toBeGreaterThan(0);
+      expect(ref.year.trim().length).toBeGreaterThan(0);
+      expect(ref.url?.startsWith('https://'), ref.id).toBe(true);
     }
   });
 });
 
-describe('cas d’exemple (dades de l’alumnat)', () => {
-  const sample = contentAiAuditCases[0];
-
-  it('cita el RGPD art. 5.1.a/c/f, l’art. 6 i la LOPDGDD art. 5', () => {
-    const text = JSON.stringify(sample);
-    expect(text).toContain('5.1.a');
-    expect(text).toContain('5.1.c');
-    expect(text).toContain('5.1.f');
-    expect(text).toContain('article 6');
-    expect(text).toContain('LOPDGDD (art. 5)');
-    expect(text).toContain('LO 3/2018');
-  });
-
-  it('ja no cita l’article 11 de la LOPDGDD', () => {
-    expect(JSON.stringify(sample)).not.toContain('art. 11');
-    expect(JSON.stringify(sample)).not.toContain('art. 11 de la LOPDGDD');
-  });
-
-  it('inclou una afirmació falsa sobre el deure de confidencialitat (art. 5.3)', () => {
-    const confidential = sample.statements.find((s) => s.text.includes('deure de confidencialitat'));
-    expect(confidential).toBeDefined();
-    expect(confidential?.isFalse).toBe(true);
-    expect(confidential?.explanation).toContain('apartat 3');
-  });
-
-  it('la procedència és honesta: unverified (sense verified inventat)', () => {
-    expect(sample.provenance.verified).toBeUndefined();
-    expect(trustStatus(sample.provenance, '2026-12-28')).toBe('unverified');
+describe('casos d’exemple · invariants estructurals', () => {
+  it('cada cas té 4 afirmacions, 1–2 falses, explicació, fonts i procedència honesta', () => {
+    expect(contentAiAuditCases.length).toBeGreaterThan(0);
+    for (const c of contentAiAuditCases) {
+      expect(c.statements, c.id).toHaveLength(4);
+      const falseCount = c.statements.filter((s) => s.isFalse).length;
+      expect(falseCount, c.id).toBeGreaterThanOrEqual(1);
+      expect(falseCount, c.id).toBeLessThanOrEqual(2);
+      expect(c.explanation.trim().length, c.id).toBeGreaterThan(10);
+      expect(c.references.length, c.id).toBeGreaterThan(0);
+      for (const st of c.statements) {
+        expect(st.text.trim().length, `${c.id}:${st.id}`).toBeGreaterThan(5);
+        expect(st.explanation.trim().length, `${c.id}:${st.id}`).toBeGreaterThan(5);
+      }
+      for (const ref of c.references) {
+        if (ref.url) expect(ref.url.startsWith('https://'), ref.id).toBe(true);
+      }
+      expect(c.provenance.verified, c.id).toBeUndefined();
+      expect(trustStatus(c.provenance, '2026-12-28'), c.id).toBe('unverified');
+    }
   });
 });
