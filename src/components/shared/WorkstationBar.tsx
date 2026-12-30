@@ -47,7 +47,11 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [soundOn, setSoundOn] = useState(() => isClinicalSoundEnabled());
   const [toast, setToast] = useState<ToastState | null>(null);
-  const snapshot = useRef<{ rankIndex: number; badges: Set<string> } | null>(null);
+  const snapshot = useRef<{
+    studentId: string;
+    rankIndex: number;
+    badges: Set<string>;
+  } | null>(null);
 
   useEffect(() => {
     if (!isStudent || !studentId) return;
@@ -56,8 +60,8 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
       try {
         const rows = await db.actionLogs.where('studentId').equals(studentId).toArray();
         if (cancelled) return;
-        const modules = simulatorConfig.modules.filter((m) =>
-          m.allowedRoles.includes(role)
+        const modules = simulatorConfig.modules.filter(
+          (m) => m.allowedRoles.includes(role) && m.id !== 'debrief'
         );
         const prog = computeProgression(rows, modules);
         const badges = getBadgeStatuses({
@@ -68,7 +72,7 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
         const unlocked = badges.filter((b) => b.unlocked).map((b) => b.id);
         const rankIndex = RANKS.findIndex((r) => r.name === prog.rank);
         const prev = snapshot.current;
-        if (prev) {
+        if (prev && prev.studentId === studentId) {
           const newBadge = unlocked.find((id) => !prev.badges.has(id));
           if (rankIndex > prev.rankIndex) {
             setToast({
@@ -87,7 +91,7 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
             }
           }
         }
-        snapshot.current = { rankIndex, badges: new Set(unlocked) };
+        snapshot.current = { studentId, rankIndex, badges: new Set(unlocked) };
         setLogs(rows);
       } catch {
         if (!cancelled) setLogs([]);
@@ -103,7 +107,9 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
   }, [isStudent, studentId, role]);
 
   const theme = simulatorConfig.theme;
-  const studentModules = simulatorConfig.modules.filter((m) => m.allowedRoles.includes(role));
+  const studentModules = simulatorConfig.modules.filter(
+    (m) => m.allowedRoles.includes(role) && m.id !== 'debrief'
+  );
   const progression = computeProgression(logs, studentModules);
 
   const handleSound = () => {
@@ -170,7 +176,7 @@ export function WorkstationBar({ onOpenDocs, onChangeProfile }: WorkstationBarPr
             </div>
             <span className="flex items-center gap-1 rounded-full border border-white/25 bg-white/10 px-2 py-0.5 font-semibold">
               <ShieldCheck size={12} aria-hidden="true" />
-              {progression.safetyStreak} seguits sense LV
+              {progression.safetyStreak} seguits sense error crític
             </span>
             <span className="rounded-full border border-white/25 bg-white/10 px-2 py-0.5 font-semibold">
               Progrés del torn: {progression.shiftCompleted}/{progression.shiftTotal}

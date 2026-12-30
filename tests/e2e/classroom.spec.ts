@@ -158,7 +158,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(bar).toContainText('Unitat Clínica');
   await expect(bar).toContainText('Torn de matí');
   await expect(bar).toContainText('Incorporació');
-  await expect(bar).toContainText('0 seguits sense LV');
+  await expect(bar).toContainText('0 seguits sense error crític');
   await expect(bar).toContainText('Progrés del torn:');
   const soundBtn = bar.getByRole('button', { name: /So/ });
   await expect(soundBtn).toHaveAttribute('aria-pressed', 'false');
@@ -189,7 +189,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/Línia Vermella: has deixat passar un error crític/)).toBeVisible();
-  await expect(page.getByTestId('workstation-bar')).toContainText('0 seguits sense LV');
+  await expect(page.getByTestId('workstation-bar')).toContainText('0 seguits sense error crític');
 
   // Canvia de pestanya i torna: el progrés i la LV han de persistir
   await page.getByRole('button', { name: 'Resum i exportació' }).click();
@@ -226,7 +226,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(completeBtn).toBeEnabled();
   // Evidències reals: 50 XP (reintent de la IA) + 100 XP (demo) = 150 XP → nou rang
   await expect(page.getByTestId('workstation-bar')).toContainText('Pràctiques guiades');
-  await expect(page.getByTestId('workstation-bar')).toContainText('2 seguits sense LV');
+  await expect(page.getByTestId('workstation-bar')).toContainText('2 seguits sense error crític');
   await completeBtn.click();
   await expect(page.getByText('Completat', { exact: true })).toBeVisible();
 
