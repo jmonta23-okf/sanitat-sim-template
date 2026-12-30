@@ -227,7 +227,7 @@ complir WCAG 2.1 AA bàsic i afegir Playwright E2E al CI.
 - `npm run build` → OK (`dist/` < 1 MB).
 - `npm run verify:derivative` → OK.
 - `npm run test:e2e` → 3 tests en verd amb Chromium local
-  (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome`).
+  (`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH (binari de Chromium local)`).
 - Versió **1.3.0** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`.
 
 
@@ -314,3 +314,17 @@ derivat OK (161 tests) · E2E 3/3.
 - **P2:** derivabilitat de `STORAGE_PREFIX`/`CACHE_PREFIX`/BD des de l'`id`, NIA a `db.ts`/panell,
   cites art. 5.1.e/33 i literalitat art. 33.1, català i pluralització real, botó anterior i
   `Shift+Tab` des del contenidor del diàleg.
+
+
+---
+
+## Sessió · v1.3.3 — Circuit d'aula, pack-only, barreja determinista i micro-bugs
+
+- **Pegat circuit d'aula:** `auditProgress.revs` (revisions del contingut per cas, sanejat a `readAuditProgress`), invalidació del progrés d'un mateix `id` quan el paquet canvia el cas; `restart()` només neteja estat transitori i no estampa `revs` amb un `current` obsolet; `canCompleteAuditSession` comprova `hasPendingRedLineInMap(nextPersisted)` abans de registrar `module_complete` (test 3/4 superats + LV prèvia en reintent fallit).
+- **Pack-only:** amb un `ClassroomPack` carregat, l'alumne només veu els casos del paquet; interruptor «Veure també els casos d'exemple» per afegir els 3 d'exemple (en treure el paquet tornen sols).
+- **Barreja determinista:** `shuffleStatementsForStudent(statements, studentId, caseId)` (Fisher-Yates amb hash FNV-1a) a `aiAuditEngine.ts`, aplicat en renderitzar les afirmacions; test de determinisme, integritat i variació entre llavors.
+- **DemoActivity:** passos sense números «1 ·»… «4 ·» als botons (el número només surt a la cua triada); «Marca el mòdul com a completat» segueix desactivat fins `evaluation?.correct === true` i amb `module_complete` en un sol punt.
+- **E2E:** paquet d'1 cas → `Cas 1 / 1`; botó «Veure també els casos d'exemple» → `Cas 1 / 4`; comprovació que els botons de `DemoActivity` no porten «1 ·».
+- **Docs:** `NOTICE.md` amb la citació completa de les *Orientacions* (1a edició setembre 2026, publicada el 10/12/2026, handle 20.500.12694/8382), `README.md` sense rutes privades, `AGENTS.md` amb `dist/ < 1,5 MB`.
+
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 15 fitxers / 187 tests · build OK · `verify:derivative` OK · E2E 3/3.

@@ -22,7 +22,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { simulatorConfig } from '../../config/simulatorConfig';
+import { STORAGE_PREFIX, simulatorConfig } from '../../config/simulatorConfig';
 import { db, type LogRow } from '../../lib/db';
 import { MODULE_COMPLETE_ACTION } from '../../lib/evidence';
 import { logAction } from '../../lib/actionLogger';
@@ -42,10 +42,13 @@ import {
 import {
   AI_ERROR_CATEGORIES,
   SAMPLE_AI_AUDIT_CASES,
+  canCompleteAuditSession,
+  caseRevision,
   evaluateAiAudit,
   evaluateAiAuditSession,
   isCaseResolved,
   mergeAiAuditCases,
+  shuffleStatementsForStudent,
   type AiAuditCase,
   type AiErrorCategory,
 } from '../../lib/aiAuditEngine';
@@ -63,11 +66,34 @@ import { TrustBadge } from './TrustBadge';
 
 const MODULE_ID = 'audit-ai';
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
+const samplesPrefKey = (studentId: string | null): string =>
+  `${STORAGE_PREFIX}:audit-samples:${simulatorConfig.id}:${(studentId ?? '').trim().toUpperCase()}`;
+
+function saveSamplesPref(studentId: string | null, value: boolean): void {
+  try {
+    window.localStorage.setItem(samplesPrefKey(studentId), value ? '1' : '0');
+  } catch {
+    /* sense localStorage: la preferència queda només en memòria */
+  }
+}
 const EMPTY_DRAFT: AuditCaseDraft = { selected: [], category: null, submitted: false };
 
 export default function AuditAiStation() {
   const studentId = useAuthStore((s) => s.studentId);
   const [pack, setPack] = useState<StoredClassroomPack | null>(() => readClassroomPack());
+  /**
+   * Amb un paquet d'aula carregat, per defecte només es veuen els casos del
+   * docent (així no es poden compensar amb els d'exemple). L'interruptor
+   * «Veure també els casos d'exemple» els torna a afegir.
+   */
+  const [includeSamples, setIncludeSamples] = useState(() => {
+    if (!pack) return false;
+    try {
+      return window.localStorage.getItem(samplesPrefKey(studentId)) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [packErrors, setPackErrors] = useState<string[]>([]);
   const [packMessage, setPackMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<AuditProgressState>(() =>
@@ -78,7 +104,8 @@ export default function AuditAiStation() {
   );
   const [failed, setFailed] = useState(false);
   const [caseMessage, setCaseMessage] = useState<string | null>(null);
-  const [completed, setCompleted] = useState(false);
+  /** Cert si ja existeix el log `module_complete` (evita duplicar-lo). */
+  const [moduleLogged, setModuleLogged] = useState(false);
   /** Instant en què s'ha obert el cas actual (per mesurar la durada real). */
   const caseStartedAt = useRef<number>(nowMs());
 
@@ -103,7 +130,7 @@ export default function AuditAiStation() {
       .toArray()
       .then((rows: LogRow[]) => {
         if (cancelled) return;
-        setCompleted(
+        setModuleLogged(
           rows.some((l) => l.moduleId === MODULE_ID && l.action === MODULE_COMPLETE_ACTION)
         );
         setPersisted(attemptStore.read(studentId));
@@ -117,15 +144,25 @@ export default function AuditAiStation() {
   }, [studentId]);
 
   const packCases = useMemo(() => pack?.cases ?? [], [pack]);
-  // L'alumnat només veu els casos d'exemple + els del paquet d'aula carregat.
-  // Els esborranys locals del docent (customCases) no són visibles fins exportar-los.
+  // L'alumnat només veu els casos del paquet carregat (pack-only per defecte)
+  // i, si activa l'interruptor, també els d'exemple. Els esborranys locals del
+  // docent (customCases) no són visibles fins exportar-los com a paquet.
+  const showSamples = !pack || includeSamples;
   const cases: readonly AiAuditCase[] = useMemo(
-    () => mergeAiAuditCases(SAMPLE_AI_AUDIT_CASES, packCases),
-    [packCases]
+    () =>
+      showSamples
+        ? mergeAiAuditCases(packCases, SAMPLE_AI_AUDIT_CASES)
+        : packCases,
+    [showSamples, packCases]
   );
   const safeIndex = Math.min(Math.max(progress.index, 0), Math.max(cases.length - 1, 0));
   const current = cases[safeIndex];
-  const draft = progress.attempts[current.id] ?? EMPTY_DRAFT;
+  const revision = caseRevision(current);
+  // Si el cas ha canviat de contingut (paquet actualitzat), el progrés vell
+  // d'aquest mateix id no es mostra; es torna a estampar la revisió en desar.
+  const revMismatch =
+    progress.revs[current.id] !== undefined && progress.revs[current.id] !== revision;
+  const draft = revMismatch ? EMPTY_DRAFT : (progress.attempts[current.id] ?? EMPTY_DRAFT);
   const category: AiErrorCategory | null = AI_ERROR_CATEGORIES.some(
     (c) => c.id === draft.category
   )
@@ -137,8 +174,30 @@ export default function AuditAiStation() {
       : null;
   const currentState = persisted[current.id];
   const activeRedLine = hasActiveRedLine(currentState);
-  const casePassed = progress.results[current.id]?.passed === true && !activeRedLine;
+  const storedResult = revMismatch ? undefined : progress.results[current.id];
+  const casePassed = storedResult?.passed === true && !activeRedLine;
   const fromPack = packCases.some((c) => c.id === current.id);
+  // Resultats efectius: s'hi descarten els casos la revisió dels quals no
+  // coincideix amb el contingut actual (paquet actualitzat) o que ja no són
+  // a la llista visible. `completed` es DERIVA d'aquí, sense estat persistent.
+  const effectiveResults = useMemo(() => {
+    const out: Record<string, { passed: boolean; redLine: boolean }> = {};
+    for (const c of cases) {
+      const rev = progress.revs[c.id];
+      if (rev !== undefined && rev !== caseRevision(c)) continue;
+      const r = progress.results[c.id];
+      if (r) out[c.id] = r;
+    }
+    return out;
+  }, [cases, progress.results, progress.revs]);
+  const completed = useMemo(
+    () => canCompleteAuditSession(effectiveResults, cases, persisted),
+    [effectiveResults, cases, persisted]
+  );
+  const orderedStatements = useMemo(
+    () => shuffleStatementsForStudent(current.statements, studentId ?? '', current.id),
+    [current, studentId]
+  );
 
   const handlePackFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const input = event.currentTarget;
@@ -162,6 +221,9 @@ export default function AuditAiStation() {
       };
       writeClassroomPack(stored);
       setPack(stored);
+      setIncludeSamples(false);
+      saveSamplesPref(studentId, false);
+      restart();
       setPackErrors([]);
       setPackMessage(
         `Paquet «${parsed.pack.title}» carregat: ${parsed.pack.cases.length} casos (${parsed.pack.reviewedCount} amb revisió declarada, ${parsed.pack.pendingCount} pendents de revisió).${parsed.pack.warnings.length > 0 ? ` ${parsed.pack.warnings.join(' ')}` : ''}`
@@ -175,8 +237,23 @@ export default function AuditAiStation() {
   const removePack = () => {
     clearClassroomPack();
     setPack(null);
+    setIncludeSamples(false);
+    saveSamplesPref(studentId, false);
+    restart();
     setPackErrors([]);
     setPackMessage('Paquet de l’aula tret d’aquest navegador.');
+  };
+
+  /**
+   * Neteja només l'estat transitori de la vista (missatge i alerta). NO grava
+   * `revs[current.id]`: en carregar o treure un paquet aquesta funció es crida
+   * mentre `current` encara és el del render anterior, i estampar-hi la revisió
+   * corrompria el mapa. Les revisions només s'escriuen en desar un esborrany o
+   * en corregir una resposta real (`updateDraft` / `check`).
+   */
+  const restart = () => {
+    setFailed(false);
+    setCaseMessage(null);
   };
 
   // En canviar de cas es reinicia el cronòmetre (el missatge local es neteja en canviar de cas).
@@ -190,6 +267,7 @@ export default function AuditAiStation() {
       ...progress,
       index: safeIndex,
       attempts: { ...progress.attempts, [current.id]: nextDraft },
+      revs: { ...progress.revs, [current.id]: revision },
     });
   };
 
@@ -214,7 +292,10 @@ export default function AuditAiStation() {
       passed,
       redLine: evaluation.redLine,
     });
-    setPersisted((prev) => ({ ...prev, [current.id]: recorded.state }));
+    // Mapa actualitzat (inclòs current.id): la comprovació de Línia Vermella
+    // pendent s'ha de fer sobre aquest estat, no sobre el `persisted` antic.
+    const nextPersisted = { ...persisted, [current.id]: recorded.state };
+    setPersisted(nextPersisted);
 
     await logAction({
       studentId,
@@ -251,6 +332,7 @@ export default function AuditAiStation() {
         index: safeIndex,
         attempts: nextAttempts,
         results: nextResults,
+        revs: { ...progress.revs, [current.id]: revision },
       });
       setFailed(true);
       return;
@@ -259,12 +341,14 @@ export default function AuditAiStation() {
     const passedCases = passed
       ? [...new Set([...progress.passedCases, current.id])]
       : progress.passedCases;
+    const nextRevs = { ...progress.revs, [current.id]: revision };
     saveProgress({
       ...progress,
       index: safeIndex,
       attempts: nextAttempts,
       results: nextResults,
       passedCases,
+      revs: nextRevs,
     });
 
     if (wasActiveRedLine && !passed) {
@@ -283,9 +367,17 @@ export default function AuditAiStation() {
     }
     setCaseMessage(null);
 
-    const session = evaluateAiAuditSession(nextResults, cases);
-    if (session.passed && !completed) {
-      setCompleted(true);
+    const nextEffective: Record<string, { passed: boolean; redLine: boolean }> = {};
+    for (const c of cases) {
+      const rev = nextRevs[c.id];
+      if (rev !== undefined && rev !== caseRevision(c)) continue;
+      const r = nextResults[c.id];
+      if (r) nextEffective[c.id] = r;
+    }
+    const session = evaluateAiAuditSession(nextEffective, cases);
+    const pendingRedLine = !canCompleteAuditSession(nextEffective, cases, nextPersisted);
+    if (session.passed && !pendingRedLine && !moduleLogged) {
+      setModuleLogged(true);
       await logAction({
         studentId,
         moduleId: MODULE_ID,
@@ -322,7 +414,11 @@ export default function AuditAiStation() {
   return (
     <section className="space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-5">
-        <h2 className="text-base font-bold text-slate-900">Audita la IA · 3 casos d’exemple</h2>
+        <h2 className="text-base font-bold text-slate-900">
+          {pack && !includeSamples
+            ? 'Audita la IA · casos del paquet de l’aula'
+            : 'Audita la IA · 3 casos d’exemple'}
+        </h2>
         <p className="mt-1 text-xs leading-relaxed text-slate-600">
           Una «IA de propòsit general» dona respostes ben redactades i plausibles. Marca les
           afirmacions que creus <strong>falses o perilloses</strong>, tria la categoria d’error i
@@ -386,10 +482,28 @@ export default function AuditAiStation() {
           </div>
         </div>
         {pack && (
-          <p className="mt-2 text-xs font-semibold text-slate-600" role="status">
-            Paquet actiu: {pack.title} · {pack.cases.length} casos
-            {pack.cycleLabel ? ` · ${pack.cycleLabel}` : ''}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p className="text-xs font-semibold text-slate-600" role="status">
+              Paquet actiu: {pack.title} · {pack.cases.length} casos
+              {pack.cycleLabel ? ` · ${pack.cycleLabel}` : ''}
+            </p>
+            <button
+              type="button"
+              aria-pressed={includeSamples}
+              onClick={() => {
+                const next = !includeSamples;
+                setIncludeSamples(next);
+                saveSamplesPref(studentId, next);
+                restart();
+                saveProgress({ ...progress, index: 0 });
+              }}
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              {includeSamples
+                ? 'Veure només els casos del paquet'
+                : 'Veure també els casos d’exemple'}
+            </button>
+          </div>
         )}
         {packErrors.length > 0 && (
           <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-xs text-red-700">
@@ -454,7 +568,7 @@ export default function AuditAiStation() {
         </blockquote>
 
         <div className="mt-3 space-y-2">
-          {current.statements.map((statement) => {
+          {orderedStatements.map((statement) => {
             const selected = draft.selected.includes(statement.id);
             const showResult = res !== null;
             const missedCritical =

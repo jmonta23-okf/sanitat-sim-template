@@ -103,7 +103,7 @@ npm run preview        # serveix dist/
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
 | `npm test` | Vitest (15 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `baseContentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`) |
-| `npm run test:e2e` | Playwright (Chromium): `tests/e2e/classroom.spec.ts` amb servidor local que simula la redirecció `308 /index.html → /` de Cloudflare; flux complet docent → alumne, offline i Pànic. En local dins Docker: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/hermes/tools/chromium-1208/chrome-linux/chrome npm run test:e2e` |
+| `npm run test:e2e` | Playwright (Chromium): `tests/e2e/classroom.spec.ts` amb servidor local que simula la redirecció `308 /index.html → /` de Cloudflare; flux complet docent → alumne, offline i Pànic. En local, si cal, apunta `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` al binari de Chromium disponible |
 | `npm run test:watch` | Vitest en mode watch |
 | `npm run verify:derivative` | Copia el projecte a un directori temporal, hi sobreescriu `simulatorConfig.ts` i `src/content/` amb un derivat fictici (`tes-pilot`) i hi executa `tsc -b`, `vitest run` i `vite build` (al CI demostra que personalitzar no trenca res) |
 
@@ -167,7 +167,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 
 ## Qualitat
 
-`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 15 fitxers · 181 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
+`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 15 fitxers · 187 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
 
 El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no arrossegui restes d'altres simuladors anteriors, dominis escolars, IPs internes de xarxa local ni peticions a Google Fonts.
 

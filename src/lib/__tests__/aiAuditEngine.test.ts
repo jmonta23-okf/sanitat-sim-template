@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   AI_ERROR_CATEGORIES,
   SAMPLE_AI_AUDIT_CASES,
+  canCompleteAuditSession,
+  caseRevision,
   evaluateAiAudit,
   evaluateAiAuditSession,
   requiredPasses,
+  shuffleStatementsForStudent,
   type AiAuditCase,
 } from '../aiAuditEngine';
 import type { ActionLog } from '../exportSchema';
@@ -155,5 +158,79 @@ describe('evidències: els logs del motor són compatibles amb l’exportació',
       details: `${sample.id}:pass:ok`,
     };
     expect(log.details?.includes(':pass:')).toBe(true);
+  });
+});
+
+
+describe('shuffleStatementsForStudent · barreja determinista per alumne', () => {
+  const statements = sample.statements;
+
+  it('mateix studentId + caseId → mateix ordre en recarregar', () => {
+    const a = shuffleStatementsForStudent(statements, 'HBD01', sample.id);
+    const b = shuffleStatementsForStudent(statements, 'HBD01', sample.id);
+    expect(a.map((s) => s.id)).toEqual(b.map((s) => s.id));
+  });
+
+  it('no perd ni duplica cap afirmació i no muta l’original', () => {
+    const originalIds = statements.map((s) => s.id).sort();
+    const shuffled = shuffleStatementsForStudent(statements, 'A07', sample.id);
+    expect(shuffled).toHaveLength(statements.length);
+    expect(shuffled.map((s) => s.id).sort()).toEqual(originalIds);
+    expect(statements.map((s) => s.id)).toEqual(sample.statements.map((s) => s.id));
+  });
+
+  it('varia l’ordre entre llavors diferents (algun alumne mou la falsa de lloc)', () => {
+    const orders = new Set<string>();
+    for (let i = 0; i < 20; i += 1) {
+      orders.add(
+        shuffleStatementsForStudent(statements, `A${String(i).padStart(2, '0')}`, sample.id)
+          .map((s) => s.id)
+          .join(',')
+      );
+    }
+    expect(orders.size).toBeGreaterThan(1);
+  });
+
+  it('caseRevision canvia si canvia el contingut del cas', () => {
+    const base = caseRevision(sample);
+    const modified: AiAuditCase = {
+      ...sample,
+      explanation: `${sample.explanation} (revisat)`,
+    };
+    expect(caseRevision(modified)).not.toBe(base);
+    expect(caseRevision(sample)).toBe(base);
+  });
+});
+
+describe('canCompleteAuditSession · LV prèvia en reintent fallit', () => {
+  it('3/4 superats + current amb LV prèvia reintentat amb error no crític NO completa', () => {
+    const base = SAMPLE_AI_AUDIT_CASES[0];
+    const cases: AiAuditCase[] = [0, 1, 2, 3].map((i) => ({ ...base, id: `cas-lv-${i}` }));
+    const currentCase = cases[3];
+    const results: Record<string, { passed: boolean; redLine: boolean }> = {
+      [cases[0].id]: { passed: true, redLine: false },
+      [cases[1].id]: { passed: true, redLine: false },
+      [cases[2].id]: { passed: true, redLine: false },
+      // Reintent fallit sense error crític: el resultat nou ja no marca redLine,
+      // però la Línia Vermella prèvia continua activa al mapa persistent.
+      [currentCase.id]: { passed: false, redLine: false },
+    };
+    const persisted = {
+      [currentCase.id]: {
+        redLineTriggered: true,
+        redLineResolved: false,
+      },
+    };
+    // La sessió «naive» donaria 3/4 superats i cap redLine als resultats...
+    expect(evaluateAiAuditSession(results, cases).passed).toBe(true);
+    // ...però amb el mapa persistent actualitzat no es pot completar.
+    expect(canCompleteAuditSession(results, cases, persisted)).toBe(false);
+    // Quan la LV prèvia ja està resolta (redLineResolved: true) i 3/4 casos
+    // estan superats, la sessió sí que es pot completar.
+    expect(
+      canCompleteAuditSession(results, cases, {
+        [currentCase.id]: { redLineTriggered: true, redLineResolved: true },
+      })
+    ).toBe(true);
   });
 });

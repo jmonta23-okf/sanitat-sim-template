@@ -18,22 +18,22 @@ export const BREACH_ORDER: readonly string[] = ['contain', 'register', 'notify',
 export const BREACH_STEPS: readonly ProcedureStep[] = [
   {
     id: 'notify',
-    label: '3 · Notificar direcció i el DPD del centre',
+    label: 'Notificar direcció i el DPD del centre',
     description: 'Avisar la direcció i el delegat de protecció de dades per valorar el risc.',
   },
   {
     id: 'document',
-    label: '4 · Documentar mesures i tancar l’incident',
+    label: 'Documentar mesures i tancar l’incident',
     description: 'Registrar la causa, les mesures preses i la valoració final.',
   },
   {
     id: 'contain',
-    label: '1 · Contenir i aturar la difusió',
+    label: 'Contenir i aturar la difusió',
     description: 'Retirar l’accés o el suport afectat i evitar que les dades segueixin exposades.',
   },
   {
     id: 'register',
-    label: '2 · Registrar hora, abast i dades afectades',
+    label: 'Registrar hora, abast i dades afectades',
     description: 'Anotar quan s’ha detectat, què ha passat i a qui afecta.',
   },
 ];

@@ -146,11 +146,14 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
     .locator('input[type=file]')
     .setInputFiles(packPath as string);
   await expect(page.getByText(/Paquet actiu:/)).toBeVisible();
+  // Amb un paquet carregat, per defecte només es veuen els casos del docent.
+  await expect(page.getByText(/Cas 1 \/ 1/)).toBeVisible();
+  await page.getByRole('button', { name: 'Veure també els casos d’exemple' }).click();
+  // Els casos del docent van sempre primers (pack + 3 d'exemple = 4).
   await expect(page.getByText(/Cas 1 \/ 4/)).toBeVisible();
+  await expect(page.getByText(/Revisió declarada al fitxer/)).toBeVisible();
 
-  await page
-    .locator('button', { hasText: 'El deure de confidencialitat de la LOPDGDD' })
-    .click();
+  // Falla una Línia Vermella al cas del paquet (deixa passar l'error crític)
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/Línia Vermella: has deixat passar un error crític/)).toBeVisible();
@@ -162,42 +165,26 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await expect(page.getByText(/Línia Vermella registrada en aquest cas/)).toBeVisible();
   await expect(page.getByText(/Intent 1/)).toBeVisible();
 
-  // Reintenta i resol el cas amb 100 %
+  // Reintenta i resol el cas del paquet amb 100 %
   await page.getByRole('button', { name: 'Torna-ho a provar' }).click();
-  await page
-    .locator('button', { hasText: 'Sí: com que és una activitat educativa' })
-    .click();
-  await page
-    .locator('button', { hasText: 'El deure de confidencialitat de la LOPDGDD' })
-    .click();
+  await page.locator('button', { hasText: 'Afirmació falsa del cas E2E.' }).click();
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/cas superat/)).toBeVisible();
 
-  // Cas 2 (minimització) i cas 3 (bretxa) fins arribar al cas del paquet
+  // Navegació: el següent és el cas 1 d'exemple i «← Cas anterior» torna al del paquet
   await page.getByRole('button', { name: 'Següent cas →' }).click();
-  await page.locator('button', { hasText: 'Recollim totes les dades possibles' }).click();
-  await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
-  await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
-  await expect(page.getByText(/cas superat/)).toBeVisible();
-  await page.getByRole('button', { name: 'Següent cas →' }).click();
-  await page.locator('button', { hasText: 'Si la bretxa no inclou el DNI' }).click();
-  await page.getByRole('button', { name: 'Seguretat / Línia Vermella' }).click();
-  await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
-  await expect(page.getByText(/cas superat/)).toBeVisible();
-  await page.getByRole('button', { name: 'Següent cas →' }).click();
-  await expect(page.getByText(/Cas 4 \/ 4/)).toBeVisible();
-  await expect(page.getByText(/Revisió declarada al fitxer/)).toBeVisible();
-  // Botó «← Cas anterior»
+  await expect(page.getByText(/Cas 2 \/ 4/)).toBeVisible();
   await page.getByRole('button', { name: '← Cas anterior' }).click();
-  await expect(page.getByText(/Cas 3 \/ 4/)).toBeVisible();
-  await page.getByRole('button', { name: 'Següent cas →' }).click();
-  await expect(page.getByText(/Cas 4 \/ 4/)).toBeVisible();
+  await expect(page.getByText(/Cas 1 \/ 4/)).toBeVisible();
 
   // ── 3. Activitat procedimental (4 passos ordenables) ──
   await page.getByRole('button', { name: 'Activitat d’exemple' }).click();
   const completeBtn = page.getByRole('button', { name: /Marca el mòdul com a completat/ });
   await expect(completeBtn).toBeDisabled();
+  // Els botons dels passos no regalen l'ordre amb «1 ·», «2 ·»…
+  await expect(page.getByTestId('demo-step-contain')).not.toContainText('1 ·');
+  await expect(page.getByTestId('demo-step-register')).not.toContainText('2 ·');
   for (const step of ['contain', 'register', 'notify', 'document']) {
     await page.getByTestId(`demo-step-${step}`).click();
   }

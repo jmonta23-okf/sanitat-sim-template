@@ -160,6 +160,88 @@ export function isCaseResolved(
   return wasActiveRedLine ? evaluation.passed && evaluation.score === 100 : evaluation.passed;
 }
 
+
+/** Hash FNV-1a de 32 bits (estable entre navegadors i recàrregues). */
+function hashSeed(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+/**
+ * Barreja determinista de les afirmacions d'un cas per alumne.
+ *
+ * Fisher-Yates amb llavor derivada de `studentId + ':' + caseId`: la mateixa
+ * alumna veu sempre el mateix ordre en recarregar, però la posició de la falsa
+ * no és sempre la primera ni igual entre alumnes. Retorna una còpia (mai
+ * modifica l'original) amb tots els ítems, sense pèrdues ni duplicats.
+ */
+export function shuffleStatementsForStudent(
+  statements: readonly AiAuditStatement[],
+  studentId: string,
+  caseId: string
+): AiAuditStatement[] {
+  const out = [...statements];
+  let state = hashSeed(`${studentId.trim().toUpperCase()}:${caseId}`) || 0x9e3779b9;
+  const nextRandom = (): number => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(nextRandom() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/**
+ * Revisió estable del contingut d'un cas: canvia si el docent en modifica el
+ * text, les afirmacions, la categoria o les fonts. S'usa per invalidar el
+ * progrés vell d'un mateix `id` quan arriba un paquet actualitzat.
+ */
+export function caseRevision(caseData: AiAuditCase): string {
+  const payload = JSON.stringify({
+    id: caseData.id,
+    unit: caseData.unit,
+    scenario: caseData.scenario,
+    category: caseData.category,
+    statements: caseData.statements.map((s) => ({
+      id: s.id,
+      text: s.text,
+      isFalse: s.isFalse,
+      critical: s.critical === true,
+      explanation: s.explanation,
+    })),
+    explanation: caseData.explanation,
+    references: caseData.references.map((r) => r.id),
+  });
+  return hashSeed(payload).toString(16).padStart(8, '0');
+}
+
+/** Cert si algun cas del mapa té una Línia Vermella sense resoldre. */
+export function hasPendingRedLineInMap(
+  persisted: Readonly<Record<string, { redLineTriggered: boolean; redLineResolved: boolean }>>
+): boolean {
+  return Object.values(persisted).some((s) => s.redLineTriggered && !s.redLineResolved);
+}
+
+/**
+ * Cert si la sessió es pot donar per completada: cap Línia Vermella activa al
+ * mapa persistent (inclòs el cas actual) i prou casos superats segons
+ * `evaluateAiAuditSession`.
+ */
+export function canCompleteAuditSession(
+  results: Readonly<Record<string, { passed: boolean; redLine: boolean }>>,
+  cases: readonly AiAuditCase[],
+  persisted: Readonly<Record<string, { redLineTriggered: boolean; redLineResolved: boolean }>>
+): boolean {
+  if (hasPendingRedLineInMap(persisted)) return false;
+  return evaluateAiAuditSession(results, cases).passed;
+}
+
 /** Etiqueta llegible d'una categoria d'error. */
 export function categoryLabel(category: AiErrorCategory): string {
   return CATEGORY_LABEL[category];

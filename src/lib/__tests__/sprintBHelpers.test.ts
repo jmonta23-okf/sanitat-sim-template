@@ -43,6 +43,7 @@ describe('auditProgress · progrés persistent per alumne', () => {
       attempts: { 'cas-1': { selected: ['s1'], category: 'normativa', submitted: false } },
       results: { 'cas-1': { passed: true, redLine: false } },
       passedCases: ['cas-1'],
+      revs: {},
     };
     writeAuditProgress('A01', state);
     expect(store.map.get(auditProgressKey('A01'))).toBeTruthy();
@@ -59,6 +60,22 @@ describe('auditProgress · progrés persistent per alumne', () => {
     expect(readAuditProgress('A02')).toEqual(emptyAuditProgress());
     store.setItem(auditProgressKey('A02'), '{ no és json');
     expect(readAuditProgress('A02')).toEqual(emptyAuditProgress());
+    vi.unstubAllGlobals();
+  });
+
+  it('saneja revs: ignora arrays i valors no textuals', () => {
+    const store = fakeStorage();
+    vi.stubGlobal('window', { localStorage: store });
+    store.setItem(
+      auditProgressKey('A03'),
+      JSON.stringify({ index: 'x', revs: ['no', 'array'] })
+    );
+    expect(readAuditProgress('A03').revs).toEqual({});
+    store.setItem(
+      auditProgressKey('A03'),
+      JSON.stringify({ revs: { ok: 'abc12345', num: 42, nul: null } })
+    );
+    expect(readAuditProgress('A03').revs).toEqual({ ok: 'abc12345' });
     vi.unstubAllGlobals();
   });
 });

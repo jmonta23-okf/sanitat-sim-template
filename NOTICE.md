@@ -68,7 +68,7 @@ El simulador tracta únicament **dades pseudonimitzades** (codi/àlies d'alumne)
 | **Mapa àlies↔NIA** | Opcional, local del docent, sense DNI en clar; no s'exporta mai amb els payloads de l'alumnat. |
 | **Minimització** | Només es guarden les accions necessàries per a l'avaluació per evidències (modul, acció, data, durada, error). |
 
-**Referència oficial:** *Generalitat de Catalunya. Departament d'Educació i Formació Professional (2026, setembre). Orientacions per a l'ús de la intel·ligència artificial als centres educatius. CC BY 4.0.*
+**Referència oficial:** *Generalitat de Catalunya. Departament d'Educació i Formació Professional. Orientacions per a l'ús de la intel·ligència artificial als centres educatius. 1a edició: setembre de 2026; publicada públicament el 10 de desembre de 2026. CC BY 4.0.* <https://hdl.handle.net/20.500.12694/8382>
 
 Aquesta plantilla s'alinea amb aquestes orientacions: cap decisió avaluativa automatitzada, revisió humana obligatòria i transparència sobre l'ús d'IA en el desenvolupament.
 

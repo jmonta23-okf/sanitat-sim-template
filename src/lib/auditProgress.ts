@@ -17,10 +17,12 @@ export interface AuditProgressState {
   attempts: Record<string, AuditCaseDraft>;
   results: Record<string, { passed: boolean; redLine: boolean }>;
   passedCases: string[];
+  /** Revisió del contingut del cas (`caseRevision`) per invalidar progrés vell. */
+  revs: Record<string, string>;
 }
 
 export function emptyAuditProgress(): AuditProgressState {
-  return { index: 0, attempts: {}, results: {}, passedCases: [] };
+  return { index: 0, attempts: {}, results: {}, passedCases: [], revs: {} };
 }
 
 /** Clau de `localStorage` del progrés d'un alumne (també l'usa el Pànic RGPD). */
@@ -46,6 +48,12 @@ export function readAuditProgress(studentId: string): AuditProgressState {
     const parsed: unknown = JSON.parse(raw);
     if (parsed === null || typeof parsed !== 'object') return emptyAuditProgress();
     const obj = parsed as Partial<AuditProgressState>;
+    const revs: Record<string, string> = {};
+    if (obj.revs && typeof obj.revs === 'object' && !Array.isArray(obj.revs)) {
+      for (const [key, value] of Object.entries(obj.revs)) {
+        if (typeof value === 'string') revs[key] = value;
+      }
+    }
     return {
       index: typeof obj.index === 'number' && obj.index >= 0 ? Math.floor(obj.index) : 0,
       attempts:
@@ -59,6 +67,7 @@ export function readAuditProgress(studentId: string): AuditProgressState {
       passedCases: Array.isArray(obj.passedCases)
         ? obj.passedCases.filter((c): c is string => typeof c === 'string')
         : [],
+      revs,
     };
   } catch {
     return emptyAuditProgress();

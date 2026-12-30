@@ -207,7 +207,7 @@ export const DemoActivity: FC = () => {
                       className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
                     >
                       <span className="font-semibold text-slate-700">
-                        {i + 1}. {step?.label.replace(/^\d+ · /, '') ?? id}
+                        {i + 1}. {step?.label ?? id}
                       </span>
                       {!evaluation && (
                         <button

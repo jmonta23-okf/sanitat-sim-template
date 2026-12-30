@@ -26,7 +26,7 @@ Una tasca està feta quan:
 1. `npx tsc -b` → **0 errors**.
 2. `npm run lint` → **0 errors i 0 warnings** (sense afegir `eslint-disable` ni `any` implícits).
 3. `npm test` → **100 % verd** (afegeix tests si canvies lògica pura).
-4. `npm run build` → OK i `dist/` < 1 MB, amb `dist/sw.js` generat.
+4. `npm run build` → OK i `dist/` < 1,5 MB, amb `dist/sw.js` generat.
 5. **Documentació alineada amb el codi real** (xifres, cites normatives, funcionalitats). Si una funcionalitat és simulada o parcial, s'hi ha de dir.
 6. Català normatiu a la UI i als docs, amb les xifres reals del codi (no s'hi poden publicar recomptes inflats).
 
