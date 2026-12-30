@@ -63,6 +63,20 @@ test('primera visita: carrega sense error i no s’autorecarrega en instal·lar 
   expect(errors).toEqual([]);
 });
 
+test('prefers-reduced-motion: reduce desactiva l’animació .sim-card-enter', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Alumne · 1r curs' }).click();
+  await dialog.locator('#profile-code').fill('A01');
+  await dialog.getByRole('button', { name: 'Entrar' }).click();
+  const card = page.locator('.sim-card-enter').first();
+  await expect(card).toBeVisible();
+  const animationName = await card.evaluate((el) => getComputedStyle(el).animationName);
+  expect(animationName).toBe('none');
+});
+
 test('pseudonimització estricta: rebutja DNI i noms amb punt, accepta HBD01', async ({ page }) => {
   await page.goto('/');
   const dialog = page.getByRole('dialog');
@@ -138,6 +152,56 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await loginRole(page, 'Alumne · 1r curs', 'HBD01');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activitat d’exemple');
 
+  // WorkstationBar: lloc de treball, torn, rang, ratxa i so OFF per defecte
+  const bar = page.getByTestId('workstation-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText('Unitat Clínica');
+  await expect(bar).toContainText('Torn de matí');
+  await expect(bar).toContainText('Incorporació');
+  await expect(bar).toContainText('0 seguits sense error crític');
+  await expect(bar).toContainText('Progrés del torn:');
+  const soundBtn = bar.getByRole('button', { name: /So/ });
+  await expect(soundBtn).toHaveAttribute('aria-pressed', 'false');
+  await soundBtn.click();
+  await expect(soundBtn).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.getByTestId('workstation-bar').getByRole('button', { name: /So/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
+  // Missió real amb passos interactius fins a l’Informe de Torn
+  await page.getByRole('button', { name: 'Missions del torn' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Missions del torn');
+  await page
+    .locator('button', { hasText: 'No donar cap dada per telèfon' })
+    .click();
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  await expect(page.getByText(/Pas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent pas →' }).click();
+  for (const label of [
+    'Contenir i aturar la difusió',
+    'Registrar hora, abast i dades afectades',
+    'Notificar direcció i el DPD del centre',
+    'Documentar mesures i tancar l’incident',
+  ]) {
+    await page.getByRole('button', { name: label }).click();
+  }
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  await expect(page.getByText(/Pas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent pas →' }).click();
+  await page
+    .locator('button', { hasText: 'El deure de confidencialitat de la LOPDGDD' })
+    .click();
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  const report = page.getByTestId('shift-report');
+  await expect(report).toBeVisible();
+  await expect(report).toContainText('Resolt satisfactòriament');
+  await expect(report).toContainText('Puntuació 100 %');
+  await expect(report).toContainText('100 XP');
+  await expect(page.getByTestId('workstation-bar')).toContainText('100 XP');
+  await expect(page.getByTestId('workstation-bar')).toContainText('1 seguits sense error crític');
+
   await page.getByRole('button', { name: /Audita la IA/ }).click();
   // Un esborrany local del docent NO s'ha de veure com a alumne: només 3 casos d'exemple
   await expect(page.getByText(/Cas 1 \/ 3/)).toBeVisible();
@@ -157,6 +221,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/Línia Vermella: has deixat passar un error crític/)).toBeVisible();
+  await expect(page.getByTestId('workstation-bar')).toContainText('0 seguits sense error crític');
 
   // Canvia de pestanya i torna: el progrés i la LV han de persistir
   await page.getByRole('button', { name: 'Resum i exportació' }).click();
@@ -191,6 +256,9 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByTestId('demo-check').click();
   await expect(page.getByText(/Ordre correcte/)).toBeVisible();
   await expect(completeBtn).toBeEnabled();
+  // Evidències reals: 50 XP (reintent de la IA) + 100 XP (demo) = 150 XP → nou rang
+  await expect(page.getByTestId('workstation-bar')).toContainText('Pràctiques guiades');
+  await expect(page.getByTestId('workstation-bar')).toContainText('2 seguits sense error crític');
   await completeBtn.click();
   await expect(page.getByText('Completat', { exact: true })).toBeVisible();
 
@@ -215,6 +283,11 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   expect(
     studentPayload.logs.some(
       (l) => l.action === 'demo_procedure' && (l.curriculumTags ?? []).includes('RA1')
+    )
+  ).toBe(true);
+  expect(
+    studentPayload.logs.some(
+      (l) => l.action === 'mission_complete' && (l.curriculumTags ?? []).includes('RA2')
     )
   ).toBe(true);
 
@@ -280,6 +353,8 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   expect(csv).toContain("'=CMD");
   expect(csv).toContain('debrief;;0;0;—;');
   expect(csv).toContain('RA1');
+  expect(csv).toContain('RA2');
+  expect(csv).toContain('missions');
 
   // Esborrar cas individual del panell docent
   await page.locator('summary', { hasText: CUSTOM_CASE.title }).click();

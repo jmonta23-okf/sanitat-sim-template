@@ -61,6 +61,8 @@ import {
 } from '../../lib/classroomPackStore';
 import { parseClassroomPackJson } from '../../lib/customCasesSchema';
 import { useAuthStore } from '../../store/useAuthStore';
+import { playClinicalSound } from '../../lib/clinicalAudio';
+import { CaseShiftStrip } from './CaseShiftStrip';
 import { ReferenceList } from './ReferenceList';
 import { TrustBadge } from './TrustBadge';
 
@@ -273,6 +275,7 @@ export default function AuditAiStation() {
 
   const toggleStatement = (id: string) => {
     if (res || failed) return;
+    playClinicalSound('click');
     updateDraft({
       selected: draft.selected.includes(id)
         ? draft.selected.filter((s) => s !== id)
@@ -283,6 +286,9 @@ export default function AuditAiStation() {
   const check = async () => {
     if (!studentId || res || category === null || failed) return;
     const evaluation = evaluateAiAudit(current, draft.selected, category);
+    if (evaluation.redLine) playClinicalSound('redLine');
+    else if (evaluation.passed) playClinicalSound('success');
+    else playClinicalSound('warning');
     const wasActiveRedLine = hasActiveRedLine(currentState);
     // Amb una Línia Vermella activa, el cas només queda resolt amb un intent
     // 100 % correcte (res.passed ja implica 100 % i categoria correcta).
@@ -412,7 +418,7 @@ export default function AuditAiStation() {
   };
 
   return (
-    <section className="space-y-4">
+    <section className="sim-card-enter space-y-4">
       <header className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-bold text-slate-900">
           {pack && !includeSamples
@@ -522,10 +528,24 @@ export default function AuditAiStation() {
         )}
       </div>
 
+      <CaseShiftStrip
+        key={current.id}
+        caseLabel={`Cas ${safeIndex + 1} de ${cases.length} · ${current.title}`}
+        status={
+          casePassed
+            ? 'Cas superat'
+            : activeRedLine
+              ? 'Línia Vermella activa'
+              : draft.submitted
+                ? 'Revisa la resposta'
+                : 'En curs'
+        }
+      />
+
       {activeRedLine && !casePassed && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900"
+          className="sim-alert-once flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900"
         >
           <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
@@ -636,9 +656,10 @@ export default function AuditAiStation() {
                   type="button"
                   aria-pressed={active}
                   disabled={res !== null || failed}
-                  onClick={() =>
-                    updateDraft({ category: cat.id as AiErrorCategory })
-                  }
+                  onClick={() => {
+                    playClinicalSound('click');
+                    updateDraft({ category: cat.id as AiErrorCategory });
+                  }}
                   className={`rounded-md border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-70 ${
                     active
                       ? 'border-blue-600 bg-blue-600 text-white'
@@ -684,7 +705,9 @@ export default function AuditAiStation() {
         {failed && (
           <div
             role="alert"
-            className="mt-3 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-800"
+            className={`mt-3 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-800 ${
+              res?.redLine ? 'sim-alert-once' : ''
+            }`}
           >
             <ShieldAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
             <div className="space-y-2">

@@ -1,12 +1,12 @@
-import { useEffect, useState, type FC, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type FC, type ReactNode } from 'react';
 import {
   BookOpen,
+  CheckCircle2,
   ClipboardList,
   FlaskConical,
   GraduationCap,
   ScanSearch,
   ShieldCheck,
-  UserCog,
 } from 'lucide-react';
 import { simulatorConfig } from './config/simulatorConfig';
 import { useAuthStore } from './store/useAuthStore';
@@ -18,7 +18,13 @@ import { PwaNotice } from './components/shared/PwaNotice';
 import { ReferenceList } from './components/shared/ReferenceList';
 import StudentDebrief from './components/shared/StudentDebrief';
 import AuditAiStation from './components/shared/AuditAiStation';
+import MissionRunnerStation from './components/shared/MissionRunnerStation';
 import { LicenseFooter } from './components/shared/LicenseFooter';
+import { WorkstationBar } from './components/shared/WorkstationBar';
+import { LOGS_UPDATED_EVENT } from './lib/actionLogger';
+import { db } from './lib/db';
+import { MODULE_COMPLETE_ACTION } from './lib/evidence';
+import { themeCssVariables } from './lib/themePresets';
 import { TrustBadge } from './components/shared/TrustBadge';
 import { templateReferenceProvenance } from './lib/sampleContent';
 import DemoActivity from './modules/demo/DemoActivity';
@@ -36,6 +42,7 @@ const ROLE_LABEL: Record<string, string> = {
 const MODULE_VIEWS: Record<string, FC> = {
   demo: DemoActivity,
   'audit-ai': AuditAiStation,
+  missions: MissionRunnerStation,
   debrief: StudentDebrief,
   teacher: TeacherDashboard,
 };
@@ -43,6 +50,7 @@ const MODULE_VIEWS: Record<string, FC> = {
 const MODULE_ICONS: Record<string, ReactNode> = {
   demo: <FlaskConical size={14} aria-hidden="true" />,
   'audit-ai': <ScanSearch size={14} aria-hidden="true" />,
+  missions: <ClipboardList size={14} aria-hidden="true" />,
   debrief: <GraduationCap size={14} aria-hidden="true" />,
   teacher: <ClipboardList size={14} aria-hidden="true" />,
 };
@@ -64,6 +72,35 @@ export default function App() {
 
   const [view, setView] = useState<string>(() => initialModuleId(role));
   const [docsOpen, setDocsOpen] = useState(false);
+  const [completedModules, setCompletedModules] = useState<Set<string>>(() => new Set());
+  const themeStyle = themeCssVariables(simulatorConfig.theme?.preset) as CSSProperties;
+
+  useEffect(() => {
+    if (!studentId || role === 'teacher') return;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const rows = await db.actionLogs.where('studentId').equals(studentId).toArray();
+        if (cancelled) return;
+        setCompletedModules(
+          new Set(
+            rows
+              .filter((l) => l.action === MODULE_COMPLETE_ACTION && !l.isError)
+              .map((l) => l.moduleId)
+          )
+        );
+      } catch {
+        if (!cancelled) setCompletedModules(new Set());
+      }
+    };
+    void load();
+    const onUpdate = () => void load();
+    window.addEventListener(LOGS_UPDATED_EVENT, onUpdate);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(LOGS_UPDATED_EVENT, onUpdate);
+    };
+  }, [studentId, role]);
 
   useEffect(() => {
     restoreTeacherSession();
@@ -102,17 +139,26 @@ export default function App() {
         onClick={() => goTo(moduleId)}
         aria-current={active ? 'page' : undefined}
         className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
-          active ? 'bg-blue-700 text-white shadow' : 'text-slate-700 hover:bg-slate-100'
+          active ? 'text-white shadow' : 'text-slate-700 hover:bg-slate-100'
         }`}
+        style={active ? { backgroundColor: 'var(--sim-primary)' } : undefined}
       >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 rounded-full"
+          style={{ backgroundColor: active ? '#ffffff' : 'var(--sim-primary)' }}
+        />
         {icon}
         {label}
+        {completedModules.has(moduleId) && (
+          <CheckCircle2 size={12} aria-hidden="true" />
+        )}
       </button>
     );
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50" style={themeStyle}>
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -132,22 +178,6 @@ export default function App() {
               <ShieldCheck size={12} aria-hidden="true" />
               {ROLE_LABEL[role] ?? role}
             </span>
-            <button
-              type="button"
-              onClick={() => setDocsOpen(true)}
-              className="flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <BookOpen size={12} aria-hidden="true" />
-              Documentació
-            </button>
-            <button
-              type="button"
-              onClick={openProfileModal}
-              className="flex items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            >
-              <UserCog size={12} aria-hidden="true" />
-              Canviar de perfil
-            </button>
             {role !== 'teacher' && (
               <PanicRgpdButton className="flex items-center rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100" />
             )}
@@ -165,6 +195,14 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl px-4 py-6">
+        {hasSelectedProfile && (
+          <div className="mb-4">
+            <WorkstationBar
+              onOpenDocs={() => setDocsOpen(true)}
+              onChangeProfile={openProfileModal}
+            />
+          </div>
+        )}
         {activeModule && (
           <div className="mb-3">
             <h1 className="text-xl font-extrabold tracking-tight text-slate-900">

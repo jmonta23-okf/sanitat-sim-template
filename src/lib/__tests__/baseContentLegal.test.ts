@@ -7,6 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { contentAiAuditCases } from '../../content/cases';
 import { contentReferences } from '../../content/references';
 import { trustStatus } from '../okfGovernance';
+import { simulatorConfig } from '../../config/simulatorConfig';
+import { contentMissions } from '../../content/missions';
+
+const isBase = simulatorConfig.id === 'sanitat-sim-template';
 
 const rgpd = contentReferences.find((r) => r.id === 'rgpd');
 const lopdgdd = contentReferences.find((r) => r.id === 'lopdgdd');
@@ -70,5 +74,41 @@ describe('cas d’exemple (dades de l’alumnat)', () => {
   it('la procedència és honesta: unverified (sense verified inventat)', () => {
     expect(sample.provenance.verified).toBeUndefined();
     expect(trustStatus(sample.provenance, '2026-12-28')).toBe('unverified');
+  });
+});
+
+
+describe.skipIf(!isBase)('missions d’exemple base (MissionRunner)', () => {
+  it('n’hi ha 2, són coherents i la procedència és unverified', () => {
+    expect(contentMissions).toHaveLength(2);
+    for (const m of contentMissions) {
+      expect(m.steps.length).toBeGreaterThanOrEqual(2);
+      expect(m.references.length).toBeGreaterThanOrEqual(1);
+      expect(m.provenance.verified).toBeUndefined();
+      expect(trustStatus(m.provenance, '2026-12-28')).toBe('unverified');
+    }
+  });
+
+  it('entre les dues missions s’exerceixen les 5 mecàniques', () => {
+    const kinds = new Set(contentMissions.flatMap((m) => m.steps.map((s) => s.kind)));
+    expect([...kinds].sort()).toEqual(
+      ['classify', 'dialogue', 'inspect', 'numeric_check', 'sequence']
+    );
+  });
+
+  it('els botons de seqüència no porten números «1 ·» regalats', () => {
+    const sequences = contentMissions.flatMap((m) => m.steps.filter((s) => s.kind === 'sequence'));
+    expect(sequences.length).toBeGreaterThan(0);
+    for (const seq of sequences) {
+      if (seq.kind !== 'sequence') continue;
+      for (const item of seq.items) {
+        expect(item.label).not.toMatch(/^\d+\s*·/);
+      }
+    }
+  });
+
+  it('la missió 1 (Bronze) té dialogue + sequence + inspect', () => {
+    const m1 = contentMissions.find((m) => m.tier === 'bronze');
+    expect(m1?.steps.map((s) => s.kind)).toEqual(['dialogue', 'sequence', 'inspect']);
   });
 });

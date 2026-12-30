@@ -12,7 +12,7 @@ import type { EvidenceSummary } from './evidence';
 import { gradableLogs, summarizeAttempts } from './analytics';
 import { SAMPLE_AI_AUDIT_CASES } from './aiAuditEngine';
 
-export type BadgeId = 'first-evidence' | 'precision' | 'persistence' | 'reflection';
+export type BadgeId = 'first-evidence' | 'precision' | 'persistence' | 'reflection' | 'shift-completed';
 
 export interface BadgeDefinition {
   id: BadgeId;
@@ -62,6 +62,12 @@ export const BADGES: readonly BadgeDefinition[] = [
     title: 'Reflexió metacognitiva',
     description: 'Ha escrit una reflexió de tancament amb intents avaluables previs.',
   },
+  {
+    id: 'shift-completed',
+    icon: '🏥',
+    title: 'Torn completat',
+    description: 'Ha superat una missió del torn sense cap Línia Vermella.',
+  },
 ];
 
 export interface BadgeContext {
@@ -85,6 +91,13 @@ export function evaluateBadges(context: BadgeContext): Record<BadgeId, boolean> 
       !hasRedLine,
     persistence: stats.distinctCases >= PERSISTENCE_MIN_CASES,
     reflection: hasReflection && gradableLogs(logs).length >= 1,
+    'shift-completed': logs.some(
+      (l) =>
+        l.action === 'mission_complete' &&
+        !l.isError &&
+        l.redLine !== true &&
+        !(l.details ?? '').includes(':lv')
+    ),
   };
 }
 

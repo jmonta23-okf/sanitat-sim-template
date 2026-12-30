@@ -24,7 +24,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: SIMULATOR_ID,
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.3.3',
+  version: '2.0.0-alpha.2',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -55,6 +55,15 @@ export const simulatorConfig: SimulatorConfig = {
       raTags: ['RA1'],
     },
     {
+      id: 'missions',
+      label: 'Missions del torn',
+      description:
+        'MissionRunner: cinc mecàniques interactives en JSON (diàleg, seqüència, classificació, inspecció i comprovació numèrica) amb Informe de Torn.',
+      route: '/missions',
+      allowedRoles: ['student_year1', 'student_year2'],
+      raTags: ['RA1', 'RA2'],
+    },
+    {
       id: 'debrief',
       label: 'Resum i exportació',
       description:
@@ -77,4 +86,9 @@ export const simulatorConfig: SimulatorConfig = {
   sampleReferences: [...contentReferences],
   defaultTeacherPinFallback: '1234',
   curriculumFramework: 'LOE',
+  theme: {
+    preset: 'clinical-blue',
+    workplaceName: 'Unitat Clínica',
+    shiftLabel: 'Torn de matí',
+  },
 };

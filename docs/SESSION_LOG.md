@@ -328,3 +328,35 @@ derivat OK (161 tests) · E2E 3/3.
 - **Docs:** `NOTICE.md` amb la citació completa de les *Orientacions* (1a edició setembre 2026, publicada el 10/12/2026, handle 20.500.12694/8382), `README.md` sense rutes privades, `AGENTS.md` amb `dist/ < 1,5 MB`.
 
 Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 15 fitxers / 187 tests · build OK · `verify:derivative` OK · E2E 3/3.
+
+
+---
+
+## Sessió · v2.0.0-alpha.1 — Workstation Shell, skins configurables, game feel i WebAudio
+
+- **Skins (`themePresets.ts` + `theme` a `SimulatorConfig`):** 5 presets (teal, clinical-blue, pharmacy-emerald, emergency-red, slate) amb tokens `--sim-*` aplicats a l’arrel (`themeCssVariables`), contrast WCAG AA verificat amb funció real sRGB (`theme.test.ts`). El derivat `tes-pilot` de `verify-derivative.mjs` usa `emergency-red` + «Central d’Emergències» / «Guàrdia de nit».
+- **Progrés honest (`progression.ts`):** XP només d’intents avaluables (1a = 100, reintent = 50, error sense LV = 10, LV = 0, system_event = 0), rangs adults (Incorporació, Pràctiques guiades, Suport de guàrdia, Referent de torn), ratxa de seguretat (`safetyStreak`/`bestSafetyStreak`) i progrés del torn; tests a `progression.test.ts`.
+- **WebAudio (`clinicalAudio.ts`):** sintetitzador natiu sense assets, OFF per defecte i persistit (`${STORAGE_PREFIX}:sound`), 5 sons discrets (`click`, `success`, `warning`, `redLine`, `unlock`), no-op segur sense `AudioContext`; tests a `clinicalAudio.test.ts`.
+- **WorkstationBar + ProgressionToast + CaseShiftStrip:** barra de consola clínica amb lloc/torn, rang + barra XP animada, ratxa, progrés del torn, so ON/OFF accessible i Documentació/Canviar perfil; toast no bloquejant de rang/insígnia; franja «Cas entrant» amb toggle DUA «Amagar cronòmetre visual» a `DemoActivity` i `AuditAiStation` (la durada interna es continua registrant).
+- **Micro-interaccions (`src/index.css`):** `sim-card-enter`, `sim-alert-once` (una sola vegada), `sim-toast-in` i transició de la barra d’XP, totes dins `@media (prefers-reduced-motion: no-preference)`.
+- **E2E:** comprovacions de WorkstationBar, so OFF→ON persistent a F5, ratxa 0 després de LV, 150 XP → «Pràctiques guiades» i 2 seguits, i `prefers-reduced-motion` amb `animationName: none` (4 tests).
+- **Versió 2.0.0-alpha.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md` i aquest registre.
+
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 18 fitxers / 206 tests · build OK · `verify:derivative` OK · E2E 4/4.
+
+
+---
+
+## Sessió · v2.0.0-alpha.2 — MissionRunner (5 mecàniques) + Informe de Torn
+
+- **Motor pur (`missionEngine.ts` + `deterministicShuffle.ts`):** unió discriminada `MissionStep` amb `dialogue`, `sequence`, `classify`, `inspect` i `numeric_check`; barreja determinista compartida amb `AuditAiStation`; `evaluateMissionStep`, `evaluateMissionRun` (tots els passos, 0 LV, ≥ 70 %) i `missionRevision`. `numeric_check` accepta coma/punt i tolerància amb èpsilon `1e-9`.
+- **Persistència (`missionProgress.ts`):** progrés, respostes, resultats, revisió (`revs` + `dropStaleMissions`) i Línia Vermella persistent via `attemptStore.ts`.
+- **`ActionLog.redLine` explícit:** afegit a `exportSchema.ts` i `actionLogger.ts`; `progression.ts` el comprova primer (fallback `:lv` i `red_line`).
+- **UI (`MissionRunnerStation.tsx` + `ShiftReportCard.tsx`):** nou mòdul `missions`; selector de missions amb pack-only + «Veure també les missions d’exemple»; 5 mecàniques accessibles per clic/teclat (<select> a classify, sense drag & drop); TrustBadge, progrés Pas X de Y, feedback, WebAudio, animacions respectant `prefers-reduced-motion`; «Informe de Torn» amb estat, %, durada real, XP, desglossament, ReferenceList, TrustBadge, `mission_complete` avaluable i botó «Repetir missió» (`isRetry`).
+- **Contingut (`src/content/missions.ts`):** 2 missions exemple (Bronze «Incidència i custòdia de dades» i Plata «Control de registres pseudonimitzats») amb les 5 mecàniques i `unverifiedProvenance` honesta.
+- **Pack i docent:** `ClassroomPackV1Schema` i `classroomPackStore` accepten `missions?` (compatibles amb paquets només de casos); `customCasesSchema`/`customCasesStore`/`TeacherDashboard` importen, mostren el detall complet dels passos, revisen («He revisat aquesta missió»), permeten retirar/esborrar i exporten el paquet amb missions; `declared-in-pack` en arribar a l’alumne. `docs/PAQUET_LLM_CASOS.md` documenta els 5 tipus de pas.
+- **Insígnia:** «Torn completat» (1 missió superada sense Línia Vermella).
+- **Tests:** `missionEngine.test.ts`, ampliació de `baseContentLegal.test.ts` (`describe.skipIf(!isBase)`), `verify-derivative.mjs` amb missió pilot pròpia, E2E amb missió completa fins a l’Informe de Torn i comprovació de `mission_complete` al CSV.
+- **Versió 2.0.0-alpha.2** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md` i aquest registre.
+
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 19 fitxers / 220 tests · build OK · `verify:derivative` OK · E2E 4/4.
