@@ -170,6 +170,38 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
     'true'
   );
 
+  // Missió real amb passos interactius fins a l’Informe de Torn
+  await page.getByRole('button', { name: 'Missions del torn' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Missions del torn');
+  await page
+    .locator('button', { hasText: 'No donar cap dada per telèfon' })
+    .click();
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  await expect(page.getByText(/Pas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent pas →' }).click();
+  for (const label of [
+    'Contenir i aturar la difusió',
+    'Registrar hora, abast i dades afectades',
+    'Notificar direcció i el DPD del centre',
+    'Documentar mesures i tancar l’incident',
+  ]) {
+    await page.getByRole('button', { name: label }).click();
+  }
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  await expect(page.getByText(/Pas superat/)).toBeVisible();
+  await page.getByRole('button', { name: 'Següent pas →' }).click();
+  await page
+    .locator('button', { hasText: 'El deure de confidencialitat de la LOPDGDD' })
+    .click();
+  await page.getByRole('button', { name: 'Corregeix el pas' }).click();
+  const report = page.getByTestId('shift-report');
+  await expect(report).toBeVisible();
+  await expect(report).toContainText('Resolt satisfactòriament');
+  await expect(report).toContainText('Puntuació 100 %');
+  await expect(report).toContainText('100 XP');
+  await expect(page.getByTestId('workstation-bar')).toContainText('100 XP');
+  await expect(page.getByTestId('workstation-bar')).toContainText('1 seguits sense error crític');
+
   await page.getByRole('button', { name: /Audita la IA/ }).click();
   // Un esborrany local del docent NO s'ha de veure com a alumne: només 3 casos d'exemple
   await expect(page.getByText(/Cas 1 \/ 3/)).toBeVisible();
@@ -253,6 +285,11 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
       (l) => l.action === 'demo_procedure' && (l.curriculumTags ?? []).includes('RA1')
     )
   ).toBe(true);
+  expect(
+    studentPayload.logs.some(
+      (l) => l.action === 'mission_complete' && (l.curriculumTags ?? []).includes('RA2')
+    )
+  ).toBe(true);
 
   // ── 5. Docent: importa evidències (amb col·lisió) i exporta CSV segur ──
   await page.getByRole('button', { name: 'Canviar de perfil' }).first().click();
@@ -316,6 +353,8 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   expect(csv).toContain("'=CMD");
   expect(csv).toContain('debrief;;0;0;—;');
   expect(csv).toContain('RA1');
+  expect(csv).toContain('RA2');
+  expect(csv).toContain('missions');
 
   // Esborrar cas individual del panell docent
   await page.locator('summary', { hasText: CUSTOM_CASE.title }).click();

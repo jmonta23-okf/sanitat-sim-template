@@ -251,6 +251,39 @@ export const defaultDocumentationTabs: readonly DocTab[] = [
 export type { DocBlock };
 `;
 
+const derivativeMissions = `import type { MissionDefinition } from '../lib/missionEngine';
+import { unverifiedProvenance } from '../lib/okfGovernance';
+import { contentReferences } from './references';
+
+const ref = contentReferences.slice(0, 1);
+
+export const contentMissions: readonly MissionDefinition[] = [
+  {
+    id: 'missio-pilot-1',
+    title: 'Missió pilot del derivat TES',
+    unit: 'Unitat pilot',
+    tier: 'bronze',
+    briefing: 'Missió personalitzada de mostra per demostrar el MissionRunner en un derivat.',
+    curriculumTags: ['RA2'],
+    steps: [
+      {
+        id: 'pilot-dialogue',
+        kind: 'dialogue',
+        speaker: 'Docent pilot',
+        speakerRole: 'Tutor',
+        prompt: 'Quina opció és correcta en el cas pilot?',
+        options: [
+          { id: 'ok', text: 'Opció correcta pilot', isCorrect: true, feedback: 'Correcte.' },
+          { id: 'no', text: 'Opció incorrecta pilot', isCorrect: false, feedback: 'Incorrecte.' },
+        ],
+      },
+    ],
+    references: ref,
+    provenance: unverifiedProvenance(ref),
+  },
+];
+`;
+
 // ─── Execució ────────────────────────────────────────────────────────────────
 
 const tempDir = mkdtempSync(join(tmpdir(), 'sim-derivative-'));
@@ -275,6 +308,7 @@ try {
   writeFileSync(join(tempDir, 'src', 'content', 'glossary.ts'), derivativeGlossary);
   writeFileSync(join(tempDir, 'src', 'content', 'cases.ts'), derivativeCases);
   writeFileSync(join(tempDir, 'src', 'content', 'documentation.ts'), derivativeDocumentation);
+  writeFileSync(join(tempDir, 'src', 'content', 'missions.ts'), derivativeMissions);
 
   // El test de contingut literal de la plantilla base (RGPD/LOPDGDD) no
   // s'executa al derivat: `contentLegal.test.ts` ja només comprova invariants

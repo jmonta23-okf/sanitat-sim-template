@@ -24,7 +24,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: SIMULATOR_ID,
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '2.0.0-alpha.1',
+  version: '2.0.0-alpha.2',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -53,6 +53,15 @@ export const simulatorConfig: SimulatorConfig = {
       route: '/audita-la-ia',
       allowedRoles: ['student_year1', 'student_year2'],
       raTags: ['RA1'],
+    },
+    {
+      id: 'missions',
+      label: 'Missions del torn',
+      description:
+        'MissionRunner: cinc mecàniques interactives en JSON (diàleg, seqüència, classificació, inspecció i comprovació numèrica) amb Informe de Torn.',
+      route: '/missions',
+      allowedRoles: ['student_year1', 'student_year2'],
+      raTags: ['RA1', 'RA2'],
     },
     {
       id: 'debrief',

@@ -18,6 +18,7 @@ import { PwaNotice } from './components/shared/PwaNotice';
 import { ReferenceList } from './components/shared/ReferenceList';
 import StudentDebrief from './components/shared/StudentDebrief';
 import AuditAiStation from './components/shared/AuditAiStation';
+import MissionRunnerStation from './components/shared/MissionRunnerStation';
 import { LicenseFooter } from './components/shared/LicenseFooter';
 import { WorkstationBar } from './components/shared/WorkstationBar';
 import { LOGS_UPDATED_EVENT } from './lib/actionLogger';
@@ -41,6 +42,7 @@ const ROLE_LABEL: Record<string, string> = {
 const MODULE_VIEWS: Record<string, FC> = {
   demo: DemoActivity,
   'audit-ai': AuditAiStation,
+  missions: MissionRunnerStation,
   debrief: StudentDebrief,
   teacher: TeacherDashboard,
 };
@@ -48,6 +50,7 @@ const MODULE_VIEWS: Record<string, FC> = {
 const MODULE_ICONS: Record<string, ReactNode> = {
   demo: <FlaskConical size={14} aria-hidden="true" />,
   'audit-ai': <ScanSearch size={14} aria-hidden="true" />,
+  missions: <ClipboardList size={14} aria-hidden="true" />,
   debrief: <GraduationCap size={14} aria-hidden="true" />,
   teacher: <ClipboardList size={14} aria-hidden="true" />,
 };

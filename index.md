@@ -13,7 +13,7 @@ miae_version: "2.1"
 # Bundle OKF · Sanitat-SIM Template
 
 Índex descriptiu del bundle de coneixement de la **plantilla** de simuladors sanitaris.
-Versió **v2.0.0-alpha.1** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
+Versió **v2.0.0-alpha.2** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
 (marc curricular configurable LOE/LOGSE, RGPD, exportació zod, panell docent, PWA) i un motor
 genèric «Audita la IA» amb 3 casos d’exemple.
 
@@ -27,7 +27,7 @@ genèric «Audita la IA» amb 3 casos d’exemple.
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Com contribuir (docents i desenvolupament) |
 | [`docs/OKF_NODE_TEMPLATE.md`](docs/OKF_NODE_TEMPLATE.md) | Plantilla de node OKF + matriu de 5 criteris |
 | [`docs/PAQUET_LLM_CASOS.md`](docs/PAQUET_LLM_CASOS.md) | Paquet LLM per generar casos «Audita la IA» en JSON |
-| [`docs/SESSION_LOG.md`](docs/SESSION_LOG.md) | Registre de sessions (fins a v2.0.0-alpha.1) |
+| [`docs/SESSION_LOG.md`](docs/SESSION_LOG.md) | Registre de sessions (fins a v2.0.0-alpha.2) |
 
 ## Decisions d’arquitectura (ADR)
 
@@ -44,6 +44,6 @@ genèric «Audita la IA» amb 3 casos d’exemple.
   `ClassroomPack` es mostren «📄 Revisió declarada al fitxer» (`declared-in-pack`).
 - Navegació i rutes dinàmiques a partir de `modules[]` (v1.3.0); `curriculumFramework` personalitza
   les etiquetes del peu i la documentació.
-- Tests: Vitest 18 fitxers · 206 tests; Playwright E2E 4 tests (`tests/e2e/classroom.spec.ts`);
+- Tests: Vitest 19 fitxers · 220 tests; Playwright E2E 4 tests (`tests/e2e/classroom.spec.ts`);
   verificació de derivat (`npm run verify:derivative`) al CI.
 - **MIAE v2.1:** Desenvolupament Nivell 4 (cocreació humà-IA) · Ús d’alumnat Nivell 0 (sense IA).

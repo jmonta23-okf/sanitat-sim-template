@@ -13,6 +13,7 @@
 import type { OfficialReference } from '../types/simulator';
 import { contentAiAuditCases } from '../content/cases';
 import type { OkfProvenance } from './okfGovernance';
+import { hashString as hashSeed, shuffleForStudent } from './deterministicShuffle';
 
 export type AiErrorCategory = 'seguretat' | 'normativa' | 'intrusisme' | 'concepte';
 
@@ -161,40 +162,16 @@ export function isCaseResolved(
 }
 
 
-/** Hash FNV-1a de 32 bits (estable entre navegadors i recàrregues). */
-function hashSeed(text: string): number {
-  let hash = 2166136261;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
-
 /**
- * Barreja determinista de les afirmacions d'un cas per alumne.
- *
- * Fisher-Yates amb llavor derivada de `studentId + ':' + caseId`: la mateixa
- * alumna veu sempre el mateix ordre en recarregar, però la posició de la falsa
- * no és sempre la primera ni igual entre alumnes. Retorna una còpia (mai
- * modifica l'original) amb tots els ítems, sense pèrdues ni duplicats.
+ * Barreja determinista de les afirmacions d'un cas per alumne (delegada a
+ * `shuffleForStudent` perquè el mateix motor el comparteixi `MissionRunner`).
  */
 export function shuffleStatementsForStudent(
   statements: readonly AiAuditStatement[],
   studentId: string,
   caseId: string
 ): AiAuditStatement[] {
-  const out = [...statements];
-  let state = hashSeed(`${studentId.trim().toUpperCase()}:${caseId}`) || 0x9e3779b9;
-  const nextRandom = (): number => {
-    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-  for (let i = out.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(nextRandom() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
+  return shuffleForStudent(statements, studentId, caseId);
 }
 
 /**

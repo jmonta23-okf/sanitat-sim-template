@@ -124,3 +124,18 @@ Genera UN cas nou en JSON vàlid per a un simulador de pensament crític amb aqu
 > Els casos personalitzats es desen **només al navegador** (localStorage): no surten a cap servidor.
 > Per esborrar-los: botó **«Esborra els casos personalitzats»** (docent) o **«Neteja el paquet
 > carregat»** (alumne).
+
+
+## Missions (`missions`) — MissionRunner
+
+El fitxer importat pel docent també pot portar `"missions": [ … ]` (o un fitxer només amb missions). Cada missió té `kind: "mission"`, `id`, `title`, `tier` (`bronze`/`silver`/`gold`), `briefing`, `steps[]`, `curriculumTags?` i `referenceIds` o `sources` pròpies (`https:`). Paquets antics només amb `cases` continuen sent vàlids.
+
+Els 5 tipus de pas són:
+
+1. `dialogue`: `{ id, kind: "dialogue", speaker, speakerRole, prompt, options: [{ id, text, isCorrect, redLine?, feedback }] }` — les opcions es barregen deterministament per alumne.
+2. `sequence`: `{ id, kind: "sequence", instruction, items: [{ id, label }], correctOrder: [ids], redLineOnError?, explanation }` — els botons d’origen no porten números.
+3. `classify`: `{ id, kind: "classify", instruction, buckets: [{ id, label }], items: [{ id, label, correctBucketId, redLineIfWrong?, explanation }] }` — assignació accessible amb `<select>` (teclat).
+4. `inspect`: `{ id, kind: "inspect", instruction, documentTitle, documentText, statements: [{ id, text, isFalse, critical?, explanation }], explanation }` — les afirmacions falses es barregen; fals positiu penalitza i ometre una crítica és Línia Vermella.
+5. `numeric_check`: `{ id, kind: "numeric_check", instruction, parameterLabel, unit, expectedValue, tolerance, redLineIfOutOfRange?, explanation }` — accepta coma o punt decimal i tolerància amb èpsilon `1e-9`.
+
+El docent revisa la missió sencera dins el panell (`<details>` amb tots els passos) abans de clicar «He revisat aquesta missió». Al paquet exportat la revisió viatja com a `declared:` («Revisió declarada al fitxer») i mai com a `human:` local.

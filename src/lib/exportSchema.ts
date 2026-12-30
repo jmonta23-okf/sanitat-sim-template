@@ -36,6 +36,8 @@ export const ActionLogSchema = z.object({
   caseId: z.string().min(1).max(80).optional(),
   /** Etiquetes curriculars de l'activitat (RA1, OT1…). */
   curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+  /** Cert si l'intent ha disparat una Línia Vermella (explícit, nou i persistent). */
+  redLine: z.boolean().optional(),
   /** Identificador d'origen quan el registre ve de fusionar sessions. */
   origin: z.string().min(1).max(80).optional(),
 });

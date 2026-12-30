@@ -24,6 +24,8 @@ export interface LogActionInput {
   eventType?: EventType;
   /** Etiquetes curriculars (per defecte, les `raTags` del mòdul). */
   curriculumTags?: string[];
+  /** Cert si l'intent ha disparat una Línia Vermella. */
+  redLine?: boolean;
   /** Identificador d'origen (sessions fusionades). */
   origin?: string;
   /** Instant d'inici (ms) des del qual es mesura la durada. */
@@ -54,6 +56,7 @@ export async function logAction(input: LogActionInput): Promise<LogRow> {
     ...(input.startedAt !== undefined ? { durationMs: elapsedMs(input.startedAt, now) } : {}),
     ...(input.isError !== undefined ? { isError: input.isError } : {}),
     ...(input.isRetry !== undefined ? { isRetry: input.isRetry } : {}),
+    ...(input.redLine !== undefined ? { redLine: input.redLine } : {}),
     ...(input.details !== undefined ? { details: input.details } : {}),
   };
   await db.actionLogs.add(entry);

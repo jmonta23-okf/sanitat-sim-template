@@ -8,7 +8,13 @@
 import { z } from 'zod';
 import { STORAGE_PREFIX, simulatorConfig } from '../config/simulatorConfig';
 import type { AiAuditCase } from './aiAuditEngine';
-import { StoredAiAuditCaseSchema, toAiAuditCase } from './customCasesSchema';
+import type { MissionDefinition } from './missionEngine';
+import {
+  StoredAiAuditCaseSchema,
+  StoredMissionSchema,
+  toAiAuditCase,
+  toMissionDefinition,
+} from './customCasesSchema';
 
 export interface StoredClassroomPack {
   packId: string;
@@ -16,6 +22,7 @@ export interface StoredClassroomPack {
   cycleLabel: string;
   createdAt: string;
   cases: AiAuditCase[];
+  missions?: MissionDefinition[];
 }
 
 const STORAGE_KEY = `${STORAGE_PREFIX}:classroom-pack:${simulatorConfig.id}`;
@@ -34,7 +41,8 @@ const StoredClassroomPackSchema = z.object({
   title: z.string().min(3).max(140),
   cycleLabel: z.string().max(120),
   createdAt: z.string().max(40),
-  cases: z.array(z.unknown()).min(1).max(100),
+  cases: z.array(z.unknown()).max(100).optional(),
+  missions: z.array(z.unknown()).max(100).optional(),
 });
 
 /**
@@ -46,7 +54,7 @@ export function parseStoredClassroomPack(raw: unknown): StoredClassroomPack | nu
   const header = StoredClassroomPackSchema.safeParse(raw);
   if (!header.success) return null;
   const cases: AiAuditCase[] = [];
-  for (const rawCase of header.data.cases) {
+  for (const rawCase of header.data.cases ?? []) {
     const parsed = StoredAiAuditCaseSchema.safeParse(rawCase);
     if (!parsed.success) continue;
     const item = toAiAuditCase(parsed.data);
@@ -57,13 +65,26 @@ export function parseStoredClassroomPack(raw: unknown): StoredClassroomPack | nu
     }
     cases.push(item);
   }
-  if (cases.length === 0) return null;
+  const missions: MissionDefinition[] = [];
+  for (const rawMission of header.data.missions ?? []) {
+    const parsed = StoredMissionSchema.safeParse(rawMission);
+    if (!parsed.success) continue;
+    const item = toMissionDefinition(parsed.data);
+    if (item.provenance.verified && !item.provenance.verified.by.startsWith('declared:')) {
+      const rest = { ...item.provenance };
+      delete rest.verified;
+      item.provenance = rest;
+    }
+    missions.push(item);
+  }
+  if (cases.length === 0 && missions.length === 0) return null;
   return {
     packId: header.data.packId,
     title: header.data.title,
     cycleLabel: header.data.cycleLabel,
     createdAt: header.data.createdAt,
     cases,
+    ...(missions.length > 0 ? { missions } : {}),
   };
 }
 

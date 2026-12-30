@@ -6,12 +6,19 @@
 
 import { simulatorConfig } from '../config/simulatorConfig';
 import type { AiAuditCase } from './aiAuditEngine';
+import type { MissionDefinition } from './missionEngine';
 import { nowMs } from './clock';
 import { IMPORT_PENDING_BY, type OkfProvenance } from './okfGovernance';
-import { StoredAiAuditCaseSchema, toAiAuditCase } from './customCasesSchema';
+import {
+  StoredAiAuditCaseSchema,
+  StoredMissionSchema,
+  toAiAuditCase,
+  toMissionDefinition,
+} from './customCasesSchema';
 
 export interface StoredCustomCases {
   aiAuditCases: AiAuditCase[];
+  missions?: MissionDefinition[];
 }
 
 export interface StorageLike {
@@ -23,7 +30,7 @@ export interface StorageLike {
 const STORAGE_KEY = `${simulatorConfig.id}:custom-cases`;
 const CHANGE_EVENT = `${simulatorConfig.id}:custom-cases-changed`;
 
-const EMPTY: StoredCustomCases = { aiAuditCases: [] };
+const EMPTY: StoredCustomCases = { aiAuditCases: [], missions: [] };
 
 function memoryStorage(): StorageLike {
   const map = new Map<string, string>();
@@ -76,6 +83,12 @@ export interface CustomCasesStore {
   unreview(caseId: string): StoredCustomCases;
   /** Esborra un cas personalitzat pel seu id. */
   remove(caseId: string): StoredCustomCases;
+  /** Revisa una missió personalitzada localment (`human:<id>`). */
+  reviewMission(missionId: string, reviewerId?: string): StoredCustomCases;
+  /** Retira la revisió humana d'una missió. */
+  unreviewMission(missionId: string): StoredCustomCases;
+  /** Esborra una missió personalitzada pel seu id. */
+  removeMission(missionId: string): StoredCustomCases;
   clear(): void;
   subscribe(listener: () => void): () => void;
 }
@@ -96,13 +109,18 @@ export function createCustomCasesStore(
       const parsed: unknown = JSON.parse(raw);
       if (parsed === null || typeof parsed !== 'object') return { ...EMPTY };
       const obj = parsed as Partial<StoredCustomCases>;
-      if (!Array.isArray(obj.aiAuditCases)) return { ...EMPTY };
+      const rawCases = Array.isArray(obj.aiAuditCases) ? obj.aiAuditCases : [];
       const valid: AiAuditCase[] = [];
-      for (const item of obj.aiAuditCases) {
+      for (const item of rawCases) {
         const res = StoredAiAuditCaseSchema.safeParse(item);
         if (res.success) valid.push(toAiAuditCase(res.data));
       }
-      return { aiAuditCases: valid };
+      const validMissions: MissionDefinition[] = [];
+      for (const item of Array.isArray(obj.missions) ? obj.missions : []) {
+        const res = StoredMissionSchema.safeParse(item);
+        if (res.success) validMissions.push(toMissionDefinition(res.data));
+      }
+      return { aiAuditCases: valid, missions: validMissions };
     } catch {
       return { ...EMPTY };
     }
@@ -126,7 +144,14 @@ export function createCustomCasesStore(
       // Els casos re-importats substitueixen l'esborrany anterior (tornen a
       // quedar pendents de revisió: la procedència ve del JSON importat).
       for (const c of added.aiAuditCases) merge.set(c.id, c);
-      const next: StoredCustomCases = { aiAuditCases: [...merge.values()] };
+      const missionMerge = new Map(
+        (current.missions ?? []).map((m) => [m.id, m])
+      );
+      for (const m of added.missions ?? []) missionMerge.set(m.id, m);
+      const next: StoredCustomCases = {
+        aiAuditCases: [...merge.values()],
+        missions: [...missionMerge.values()],
+      };
       write(next);
       return next;
     },
@@ -146,6 +171,7 @@ export function createCustomCasesStore(
               }
             : c
         ),
+        missions: current.missions ?? [],
       };
       write(next);
       return next;
@@ -159,6 +185,7 @@ export function createCustomCasesStore(
           delete rest.verified;
           return { ...c, provenance: rest };
         }),
+        missions: current.missions ?? [],
       };
       write(next);
       return next;
@@ -167,6 +194,51 @@ export function createCustomCasesStore(
       const current = read();
       const next: StoredCustomCases = {
         aiAuditCases: current.aiAuditCases.filter((c) => c.id !== caseId),
+        missions: current.missions ?? [],
+      };
+      write(next);
+      return next;
+    },
+    reviewMission: (missionId, reviewerId = 'docent') => {
+      const by = `human:${sanitizeReviewerId(reviewerId)}`;
+      const at = nowIso();
+      const current = read();
+      const next: StoredCustomCases = {
+        aiAuditCases: current.aiAuditCases,
+        missions: (current.missions ?? []).map((m) =>
+          m.id === missionId
+            ? {
+                ...m,
+                provenance: {
+                  ...m.provenance,
+                  verified: { by, at, scope: 'revisió docent (panell docent)' },
+                },
+              }
+            : m
+        ),
+      };
+      write(next);
+      return next;
+    },
+    unreviewMission: (missionId) => {
+      const current = read();
+      const next: StoredCustomCases = {
+        aiAuditCases: current.aiAuditCases,
+        missions: (current.missions ?? []).map((m) => {
+          if (m.id !== missionId) return m;
+          const rest = { ...m.provenance };
+          delete rest.verified;
+          return { ...m, provenance: rest };
+        }),
+      };
+      write(next);
+      return next;
+    },
+    removeMission: (missionId) => {
+      const current = read();
+      const next: StoredCustomCases = {
+        aiAuditCases: current.aiAuditCases,
+        missions: (current.missions ?? []).filter((m) => m.id !== missionId),
       };
       write(next);
       return next;
@@ -227,6 +299,21 @@ export function unreviewCustomCase(caseId: string): StoredCustomCases {
 /** Esborra un cas personalitzat local pel seu id. */
 export function removeCustomCase(caseId: string): StoredCustomCases {
   return defaultStore.remove(caseId);
+}
+
+/** Marca una missió com a validada pel docent. */
+export function reviewCustomMission(missionId: string, reviewerId = 'docent'): StoredCustomCases {
+  return defaultStore.reviewMission(missionId, reviewerId);
+}
+
+/** Retira la revisió humana d'una missió. */
+export function unreviewCustomMission(missionId: string): StoredCustomCases {
+  return defaultStore.unreviewMission(missionId);
+}
+
+/** Esborra una missió personalitzada local. */
+export function removeCustomMission(missionId: string): StoredCustomCases {
+  return defaultStore.removeMission(missionId);
 }
 
 /** Esborra tots els casos personalitzats locals. */

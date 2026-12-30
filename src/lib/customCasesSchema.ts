@@ -11,12 +11,14 @@ import { z } from 'zod';
 import { simulatorConfig } from '../config/simulatorConfig';
 import type { OfficialReference } from '../types/simulator';
 import { getReferences } from './curriculum';
+import { contentMissions } from '../content/missions';
 import {
   AI_ERROR_CATEGORIES,
   SAMPLE_AI_AUDIT_CASES,
   type AiAuditCase,
   type AiErrorCategory,
 } from './aiAuditEngine';
+import type { MissionDefinition, MissionStep } from './missionEngine';
 import {
   IMPORT_PENDING_BY,
   courseEndIso,
@@ -86,12 +88,16 @@ const CustomAiAuditInputSchema = z
 
 export const CustomCasesFileSchema = z.object({
   okf_version: z.string().optional(),
-  cases: z.array(z.unknown()).min(1).max(50),
+  cases: z.array(z.unknown()).max(50).optional(),
+  missions: z.array(z.unknown()).max(50).optional(),
 });
 
 export interface CustomCasesBundle {
   aiAuditCases: AiAuditCase[];
+  missions: MissionDefinition[];
 }
+
+export type CustomMission = MissionDefinition;
 
 export type CustomCasesParseResult =
   | { ok: true; bundle: CustomCasesBundle }
@@ -221,7 +227,8 @@ export function parseCustomCasesJson(
     data !== null &&
     typeof data === 'object' &&
     !Array.isArray(data) &&
-    'cases' in (data as Record<string, unknown>)
+    ('cases' in (data as Record<string, unknown>) ||
+      'missions' in (data as Record<string, unknown>))
       ? data
       : { cases: Array.isArray(data) ? data : [data] };
 
@@ -229,12 +236,18 @@ export function parseCustomCasesJson(
   if (!parsed.success) {
     return { ok: false, errors: parsed.error.issues.map(issueToText) };
   }
+  const rawCases = parsed.data.cases ?? [];
+  const rawMissions = parsed.data.missions ?? [];
+  if (rawCases.length === 0 && rawMissions.length === 0) {
+    return { ok: false, errors: ['Cal almenys un cas o una missió.'] };
+  }
 
   const errors: string[] = [];
   const aiAuditCases: AiAuditCase[] = [];
+  const missions: MissionDefinition[] = [];
   const seen = new Set<string>();
 
-  parsed.data.cases.forEach((raw, index) => {
+  rawCases.forEach((raw, index) => {
     const kind =
       raw !== null && typeof raw === 'object'
         ? (raw as Record<string, unknown>).kind
@@ -275,8 +288,40 @@ export function parseCustomCasesJson(
     aiAuditCases.push(buildCase(item, references, todayIso));
   });
 
+  rawMissions.forEach((raw, index) => {
+    const validation = CustomMissionInputSchema.safeParse(raw);
+    if (!validation.success) {
+      for (const issue of validation.error.issues) {
+        errors.push(`Missió ${index + 1}: ${issueToText(issue)}`);
+      }
+      return;
+    }
+    const item = validation.data;
+    if (BUILTIN_MISSION_IDS.has(item.id)) {
+      errors.push(`id «${item.id}»: ja existeix una missió del simulador amb aquest identificador.`);
+      return;
+    }
+    if (seen.has(item.id)) {
+      errors.push(`id «${item.id}»: repetit dins el mateix fitxer.`);
+      return;
+    }
+    seen.add(item.id);
+    const { references, missing } = resolveReferences(
+      item.referenceIds ?? [],
+      item.sources ?? [],
+      item.id
+    );
+    if (missing.length > 0) {
+      errors.push(
+        `id «${item.id}»: referència desconeguda (${missing.join(', ')}). Consulta els ids vàlids al PAQUET_LLM_CASOS.md.`
+      );
+      return;
+    }
+    missions.push(buildMission(item, references, todayIso, null));
+  });
+
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, bundle: { aiAuditCases } };
+  return { ok: true, bundle: { aiAuditCases, missions } };
 }
 
 
@@ -288,7 +333,8 @@ export const ClassroomPackV1Schema = z.object({
   title: z.string().min(3).max(140),
   createdAt: z.string().min(1).max(40),
   cycleLabel: z.string().min(2).max(120),
-  cases: z.array(z.unknown()).min(1).max(100),
+  cases: z.array(z.unknown()).max(100).optional(),
+  missions: z.array(z.unknown()).max(100).optional(),
 });
 
 export interface ClassroomPackCase {
@@ -310,6 +356,20 @@ export interface ClassroomPackCase {
   review?: HumanReview;
 }
 
+export interface ClassroomPackMission {
+  kind: 'mission';
+  id: string;
+  title: string;
+  unit?: string;
+  tier: 'bronze' | 'silver' | 'gold';
+  briefing: string;
+  curriculumTags?: string[];
+  steps: MissionStep[];
+  referenceIds?: string[];
+  sources?: { label: string; organism: string; citation: string; url?: string }[];
+  review?: HumanReview;
+}
+
 export interface ClassroomPackV1 {
   schemaVersion: 1;
   packId: string;
@@ -317,6 +377,7 @@ export interface ClassroomPackV1 {
   createdAt: string;
   cycleLabel: string;
   cases: ClassroomPackCase[];
+  missions?: ClassroomPackMission[];
 }
 
 export interface BuildClassroomPackOptions {
@@ -324,6 +385,7 @@ export interface BuildClassroomPackOptions {
   cycleLabel?: string;
   packId?: string;
   createdAt?: string;
+  missions?: readonly MissionDefinition[];
 }
 
 function slugify(value: string): string {
@@ -388,6 +450,38 @@ export function buildClassroomPack(
         ...(review ? { review } : {}),
       };
     }),
+    ...(options.missions && options.missions.length > 0
+      ? {
+          missions: options.missions.map((m) => {
+            const review =
+              m.provenance.verified?.by.startsWith('human:') === true
+                ? { by: m.provenance.verified.by, at: m.provenance.verified.at }
+                : undefined;
+            const configRefs = m.references.filter((r) => !r.id.startsWith('own-'));
+            const ownSources = m.references
+              .filter((r) => r.id.startsWith('own-'))
+              .map((r) => ({
+                label: r.title,
+                organism: r.publisher,
+                citation: r.note ?? r.title,
+                ...(r.url ? { url: r.url } : {}),
+              }));
+            return {
+              kind: 'mission' as const,
+              id: m.id,
+              title: m.title,
+              unit: m.unit,
+              tier: m.tier,
+              briefing: m.briefing,
+              ...(m.curriculumTags ? { curriculumTags: [...m.curriculumTags] } : {}),
+              steps: [...m.steps],
+              ...(configRefs.length > 0 ? { referenceIds: configRefs.map((r) => r.id) } : {}),
+              ...(ownSources.length > 0 ? { sources: ownSources } : {}),
+              ...(review ? { review } : {}),
+            };
+          }),
+        }
+      : {}),
   };
 }
 
@@ -397,6 +491,7 @@ export interface ParsedClassroomPack {
   cycleLabel: string;
   createdAt: string;
   cases: AiAuditCase[];
+  missions: MissionDefinition[];
   reviewedCount: number;
   pendingCount: number;
   warnings: string[];
@@ -457,15 +552,21 @@ export function parseClassroomPackJson(
     return { ok: false, errors: schemaRes.error.issues.map(issueToText) };
   }
   const header = schemaRes.data;
+  const rawCases = header.cases ?? [];
+  const rawMissions = header.missions ?? [];
+  if (rawCases.length === 0 && rawMissions.length === 0) {
+    return { ok: false, errors: ['El paquet ha d’incloure almenys un cas o una missió.'] };
+  }
 
   const errors: string[] = [];
   const warnings: string[] = [];
   const cases: AiAuditCase[] = [];
+  const missions: MissionDefinition[] = [];
   const seen = new Set<string>();
   let reviewedCount = 0;
   let pendingCount = 0;
 
-  header.cases.forEach((raw, index) => {
+  rawCases.forEach((raw, index) => {
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
       errors.push(`Cas ${index + 1}: no és un objecte vàlid.`);
       return;
@@ -516,10 +617,54 @@ export function parseClassroomPackJson(
     cases.push(buildCase(item, references, todayIso, review));
   });
 
+  rawMissions.forEach((raw, index) => {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+      errors.push(`Missió ${index + 1}: no és un objecte vàlid.`);
+      return;
+    }
+    const record = raw as Record<string, unknown>;
+    const validation = CustomMissionInputSchema.safeParse(raw);
+    if (!validation.success) {
+      for (const issue of validation.error.issues) {
+        errors.push(`Missió ${index + 1}: ${issueToText(issue)}`);
+      }
+      return;
+    }
+    const item = validation.data;
+    if (BUILTIN_MISSION_IDS.has(item.id)) {
+      errors.push(`id «${item.id}»: ja existeix una missió del simulador amb aquest identificador.`);
+      return;
+    }
+    if (seen.has(item.id)) {
+      errors.push(`id «${item.id}»: repetit dins el mateix paquet.`);
+      return;
+    }
+    seen.add(item.id);
+    const { references, missing } = resolveReferences(
+      item.referenceIds ?? [],
+      item.sources ?? [],
+      item.id
+    );
+    if (missing.length > 0) {
+      errors.push(`id «${item.id}»: referència desconeguda (${missing.join(', ')}).`);
+      return;
+    }
+    const reviewReading = readReview(record);
+    if (reviewReading.kind === 'invalid') {
+      warnings.push(
+        `Missió «${item.id}»: la signatura de revisió no és vàlida; queda pendent de revisió docent.`
+      );
+    }
+    const review = reviewReading.kind === 'valid' ? reviewReading.review : null;
+    if (review) reviewedCount += 1;
+    else pendingCount += 1;
+    missions.push(buildMission(item, references, todayIso, review));
+  });
+
   if (errors.length > 0) return { ok: false, errors };
   if (pendingCount > 0) {
     warnings.push(
-      `El paquet inclou ${pendingCount === 1 ? '1 cas pendent' : `${pendingCount} casos pendents`} de revisió docent: es mostraran com a pendents fins que el docent els validi.`
+      `El paquet inclou ${pendingCount === 1 ? '1 element pendent' : `${pendingCount} elements pendents`} de revisió docent: es mostraran com a pendents fins que el docent els validi.`
     );
   }
   return {
@@ -530,6 +675,7 @@ export function parseClassroomPackJson(
       cycleLabel: header.cycleLabel,
       createdAt: header.createdAt,
       cases,
+      missions,
       reviewedCount,
       pendingCount,
       warnings,
@@ -599,6 +745,181 @@ export function toAiAuditCase(data: z.infer<typeof StoredAiAuditCaseSchema>): Ai
       explanation: st.explanation,
     })),
     explanation: data.explanation,
+    references: data.references.map((r) => ({
+      id: r.id,
+      title: r.title,
+      publisher: r.publisher,
+      year: r.year,
+      ...(r.url ? { url: r.url } : {}),
+      ...(r.note ? { note: r.note } : {}),
+    })),
+    provenance: {
+      generated: data.provenance.generated,
+      ...(data.provenance.verified ? { verified: data.provenance.verified } : {}),
+      staleAfter: data.provenance.staleAfter,
+      sources: data.provenance.sources.map((r) => ({
+        id: r.id,
+        title: r.title,
+        publisher: r.publisher,
+        year: r.year,
+        ...(r.url ? { url: r.url } : {}),
+        ...(r.note ? { note: r.note } : {}),
+      })),
+    },
+  };
+}
+
+
+// ─── Missions personalitzades (MissionRunner) ────────────────────────────────
+
+const DialogueOptionSchema = z.object({
+  id: z.string().min(1).max(80),
+  text: z.string().min(3).max(500),
+  isCorrect: z.boolean(),
+  redLine: z.boolean().optional(),
+  feedback: z.string().min(5).max(600),
+});
+
+const DialogueStepSchema = z.object({
+  id: z.string().min(2).max(80),
+  kind: z.literal('dialogue'),
+  speaker: z.string().min(2).max(120),
+  speakerRole: z.string().min(2).max(120),
+  prompt: z.string().min(5).max(900),
+  options: z.array(DialogueOptionSchema).min(2).max(6),
+});
+
+const SequenceStepSchema = z.object({
+  id: z.string().min(2).max(80),
+  kind: z.literal('sequence'),
+  instruction: z.string().min(5).max(500),
+  items: z.array(z.object({ id: z.string().min(1).max(80), label: z.string().min(2).max(240) })).min(2).max(10),
+  correctOrder: z.array(z.string().min(1).max(80)).min(2).max(10),
+  redLineOnError: z.boolean().optional(),
+  explanation: z.string().min(10).max(900),
+});
+
+const ClassifyStepSchema = z.object({
+  id: z.string().min(2).max(80),
+  kind: z.literal('classify'),
+  instruction: z.string().min(5).max(500),
+  buckets: z.array(z.object({ id: z.string().min(1).max(60), label: z.string().min(2).max(120) })).min(2).max(6),
+  items: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      label: z.string().min(1).max(240),
+      correctBucketId: z.string().min(1).max(60),
+      redLineIfWrong: z.boolean().optional(),
+      explanation: z.string().min(5).max(600),
+    })
+  ).min(2).max(12),
+});
+
+const InspectStepSchema = z.object({
+  id: z.string().min(2).max(80),
+  kind: z.literal('inspect'),
+  instruction: z.string().min(5).max(500),
+  documentTitle: z.string().min(2).max(200),
+  documentText: z.string().min(10).max(1200),
+  statements: z.array(
+    z.object({
+      id: z.string().min(1).max(80),
+      text: z.string().min(5).max(500),
+      isFalse: z.boolean(),
+      critical: z.boolean().optional(),
+      explanation: z.string().min(10).max(600),
+    })
+  ).min(2).max(6),
+  explanation: z.string().min(10).max(900),
+});
+
+const NumericCheckStepSchema = z.object({
+  id: z.string().min(2).max(80),
+  kind: z.literal('numeric_check'),
+  instruction: z.string().min(5).max(500),
+  parameterLabel: z.string().min(2).max(160),
+  unit: z.string().max(40),
+  expectedValue: z.number(),
+  tolerance: z.number().nonnegative(),
+  redLineIfOutOfRange: z.boolean().optional(),
+  explanation: z.string().min(10).max(900),
+});
+
+export const MissionStepSchema = z.discriminatedUnion('kind', [
+  DialogueStepSchema,
+  SequenceStepSchema,
+  ClassifyStepSchema,
+  InspectStepSchema,
+  NumericCheckStepSchema,
+]);
+
+export const CustomMissionInputSchema = z
+  .object({
+    kind: z.literal('mission'),
+    id: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/),
+    title: z.string().min(5).max(140),
+    unit: z.string().min(1).max(80).optional(),
+    tier: z.enum(['bronze', 'silver', 'gold']),
+    briefing: z.string().min(20).max(900),
+    curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+    steps: z.array(MissionStepSchema).min(1).max(12),
+    referenceIds: ReferenceIdsSchema.optional(),
+    sources: z.array(CustomSourceSchema).min(1).max(6).optional(),
+  })
+  .refine((m) => (m.referenceIds?.length ?? 0) + (m.sources?.length ?? 0) >= 1, {
+    message: 'Cal almenys una referència (`referenceIds`) o una font pròpia (`sources`).',
+  });
+
+function buildMission(
+  input: z.infer<typeof CustomMissionInputSchema>,
+  references: readonly OfficialReference[],
+  todayIso: string,
+  review: HumanReview | null
+): MissionDefinition {
+  return {
+    id: input.id,
+    title: input.title,
+    unit: input.unit ?? simulatorConfig.cycleCode,
+    tier: input.tier,
+    briefing: input.briefing,
+    ...(input.curriculumTags ? { curriculumTags: [...input.curriculumTags] } : {}),
+    steps: input.steps as MissionStep[],
+    references: [...references],
+    provenance: review
+      ? declaredProvenance(references, review)
+      : buildProvenance(references, todayIso),
+  };
+}
+
+const BUILTIN_MISSION_IDS = new Set<string>(
+  contentMissions.map((m) => m.id)
+);
+
+/** Valida una missió ja construïda llegida de `localStorage`. */
+export const StoredMissionSchema = z.object({
+  id: z.string().min(3).max(60),
+  title: z.string().min(1).max(200),
+  unit: z.string().max(80),
+  tier: z.enum(['bronze', 'silver', 'gold']),
+  briefing: z.string().min(10).max(900),
+  curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+  steps: z.array(MissionStepSchema).min(1).max(12),
+  references: z.array(StoredReferenceSchema),
+  provenance: StoredProvenanceSchema,
+});
+
+/** Converteix una missió validada per zod al tipus intern `MissionDefinition`. */
+export function toMissionDefinition(
+  data: z.infer<typeof StoredMissionSchema>
+): MissionDefinition {
+  return {
+    id: data.id,
+    title: data.title,
+    unit: data.unit,
+    tier: data.tier,
+    briefing: data.briefing,
+    ...(data.curriculumTags ? { curriculumTags: [...data.curriculumTags] } : {}),
+    steps: data.steps as MissionStep[],
     references: data.references.map((r) => ({
       id: r.id,
       title: r.title,

@@ -62,7 +62,13 @@ import {
   type StoredCustomCases,
 } from '../../lib/customCasesStore';
 import { buildClassroomPack, parseCustomCasesJson } from '../../lib/customCasesSchema';
-import { reviewCustomCase } from '../../lib/customCasesStore';
+import {
+  reviewCustomCase,
+  reviewCustomMission,
+  unreviewCustomMission,
+  removeCustomMission,
+} from '../../lib/customCasesStore';
+import type { MissionStep } from '../../lib/missionEngine';
 import { isHumanReviewed } from '../../lib/okfGovernance';
 
 function formatMeanDuration(ms: number | null): string {
@@ -71,6 +77,78 @@ function formatMeanDuration(ms: number | null): string {
 }
 
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
+
+function MissionStepSummary({ step }: { step: MissionStep }) {
+  if (step.kind === 'dialogue') {
+    return (
+      <div>
+        <p className="font-semibold text-slate-700">Diàleg · {step.speaker} ({step.speakerRole})</p>
+        <p>{step.prompt}</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          {step.options.map((o) => (
+            <li key={o.id}>
+              {o.isCorrect ? '✓ Correcta' : '✗ Incorrecta'}
+              {o.redLine ? ' · Línia Vermella' : ''}: {o.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  if (step.kind === 'sequence') {
+    return (
+      <div>
+        <p className="font-semibold text-slate-700">Seqüència</p>
+        <p>{step.instruction}</p>
+        <p className="mt-1">
+          Ordre correcte: {step.correctOrder.map((id) => step.items.find((i) => i.id === id)?.label ?? id).join(' → ')}
+        </p>
+      </div>
+    );
+  }
+  if (step.kind === 'classify') {
+    return (
+      <div>
+        <p className="font-semibold text-slate-700">Classificació</p>
+        <p>{step.instruction}</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          {step.items.map((item) => (
+            <li key={item.id}>
+              {item.label} → {step.buckets.find((b) => b.id === item.correctBucketId)?.label ?? item.correctBucketId}
+              {item.redLineIfWrong ? ' · Línia Vermella si falla' : ''}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  if (step.kind === 'inspect') {
+    return (
+      <div>
+        <p className="font-semibold text-slate-700">Inspecció · {step.documentTitle}</p>
+        <p className="italic">{step.documentText}</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+          {step.statements.map((st) => (
+            <li key={st.id}>
+              {st.isFalse ? '✗ Falsa' : '✓ Certa'}
+              {st.critical ? ' · error crític' : ''}: {st.text}
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  }
+  return (
+    <div>
+      <p className="font-semibold text-slate-700">Comprovació numèrica</p>
+      <p>{step.instruction}</p>
+      <p className="mt-1">
+        {step.parameterLabel}: {step.expectedValue} {step.unit} (± {step.tolerance})
+      </p>
+    </div>
+  );
+}
+
 
 function sortAliasRows(rows: AliasNiaRow[]): AliasNiaRow[] {
   return rows.sort((a, b) => a.alias.localeCompare(b.alias));
@@ -304,7 +382,7 @@ export const TeacherDashboard: FC = () => {
     setCustomCases(next);
     setCustomErrors([]);
     setCustomMessage(
-      `Importats ${res.bundle.aiAuditCases.length} casos personalitzats (només locals, pendents de revisió docent).`
+      `Importats ${res.bundle.aiAuditCases.length} casos i ${res.bundle.missions.length} missions personalitzats (només locals, pendents de revisió docent).`
     );
     setCustomInput('');
   };
@@ -331,8 +409,13 @@ export const TeacherDashboard: FC = () => {
   };
 
   const customAuditCount = customCases.aiAuditCases.length;
-  const reviewedCount = customCases.aiAuditCases.filter((c) => isHumanReviewed(c.provenance)).length;
-  const pendingCount = customAuditCount - reviewedCount;
+  const customMissions = customCases.missions ?? [];
+  const customMissionCount = customMissions.length;
+  const totalCustomCount = customAuditCount + customMissionCount;
+  const reviewedCount =
+    customCases.aiAuditCases.filter((c) => isHumanReviewed(c.provenance)).length +
+    customMissions.filter((m) => isHumanReviewed(m.provenance)).length;
+  const pendingCount = totalCustomCount - reviewedCount;
 
   const markReviewed = (caseId: string) => {
     const next = reviewCustomCase(caseId, reviewer.trim() === '' ? 'docent' : reviewer);
@@ -352,32 +435,56 @@ export const TeacherDashboard: FC = () => {
     setCustomMessage(`Cas «${caseId}» esborrat dels casos personalitzats locals.`);
   };
 
+  const markMissionReviewed = (missionId: string) => {
+    const next = reviewCustomMission(missionId, reviewer.trim() === '' ? 'docent' : reviewer);
+    setCustomCases(next);
+    setCustomMessage(`Missió «${missionId}» marcada com a validada docent.`);
+  };
+
+  const unmarkMissionReviewed = (missionId: string) => {
+    const next = unreviewCustomMission(missionId);
+    setCustomCases(next);
+    setCustomMessage(`Revisió retirada de la missió «${missionId}»: torna a estar pendent.`);
+  };
+
+  const deleteCustomMission = (missionId: string) => {
+    const next = removeCustomMission(missionId);
+    setCustomCases(next);
+    setCustomMessage(`Missió «${missionId}» esborrada dels elements personalitzats locals.`);
+  };
+
   const exportClassroomPack = () => {
     const selected = packReviewedOnly
       ? customCases.aiAuditCases.filter((c) => isHumanReviewed(c.provenance))
       : customCases.aiAuditCases;
-    if (selected.length === 0) {
+    const selectedMissions = packReviewedOnly
+      ? customMissions.filter((m) => isHumanReviewed(m.provenance))
+      : customMissions;
+    if (selected.length === 0 && selectedMissions.length === 0) {
       setCustomMessage(
         packReviewedOnly
-          ? 'No hi ha cap cas revisat per incloure al paquet.'
-          : 'No hi ha cap cas personalitzat per incloure al paquet.'
+          ? 'No hi ha cap cas ni missió revisats per incloure al paquet.'
+          : 'No hi ha cap cas ni missió personalitzats per incloure al paquet.'
       );
       return;
     }
     const pack = buildClassroomPack(selected, {
       title: packTitle.trim() || `${simulatorConfig.shortName} · paquet d’aula`,
       cycleLabel: `${simulatorConfig.cycle} (${simulatorConfig.cycleCode})`,
+      ...(selectedMissions.length > 0 ? { missions: selectedMissions } : {}),
     });
     downloadText(
       datedFilename(`paquet-aula_${pack.packId}`, 'json'),
       JSON.stringify(pack, null, 2),
       'application/json'
     );
-    const pending = selected.filter((c) => !isHumanReviewed(c.provenance)).length;
+    const pending =
+      selected.filter((c) => !isHumanReviewed(c.provenance)).length +
+      selectedMissions.filter((m) => !isHumanReviewed(m.provenance)).length;
     setCustomMessage(
       pending > 0
-        ? `Paquet exportat amb ${selected.length} casos (${pending} pendents de revisió docent: al paquet hi constaran com a pendents).`
-        : `Paquet exportat amb ${selected.length} casos revisats.`
+        ? `Paquet exportat amb ${selected.length} casos i ${selectedMissions.length} missions (${pending} pendents de revisió docent: al paquet hi constaran com a pendents).`
+        : `Paquet exportat amb ${selected.length} casos i ${selectedMissions.length} missions revisats.`
     );
   };
 
@@ -774,14 +881,14 @@ export const TeacherDashboard: FC = () => {
               onChange={(e) => void handleCustomFile(e)}
             />
           </label>
-          {customAuditCount > 0 && (
+          {totalCustomCount > 0 && (
             <button
               type="button"
               onClick={wipeCustomCases}
               className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
             >
               <Trash2 size={12} aria-hidden="true" />
-              Esborra els casos personalitzats ({customAuditCount})
+              Esborra els elements personalitzats ({totalCustomCount})
             </button>
           )}
         </div>
@@ -824,7 +931,7 @@ export const TeacherDashboard: FC = () => {
           </p>
         )}
 
-        {customAuditCount > 0 && (
+        {totalCustomCount > 0 && (
           <ul className="mt-3 space-y-1.5">
             {customCases.aiAuditCases.map((c) => (
               <li
@@ -904,7 +1011,64 @@ export const TeacherDashboard: FC = () => {
           </ul>
         )}
 
-        {customAuditCount > 0 && (
+        {customMissionCount > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {customMissions.map((m) => (
+              <li key={`mission-${m.id}`} className="rounded-md border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+                <details className="group">
+                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
+                    <span>
+                      <span className="font-semibold text-slate-800">{m.title}</span>{' '}
+                      <span className="text-xs text-slate-600">· Missió · {m.id}</span>
+                    </span>
+                    <TrustBadge provenance={m.provenance} todayIso={TODAY_ISO} />
+                  </summary>
+                  <div className="mt-2 space-y-2 border-t border-slate-200 pt-2 text-xs leading-relaxed text-slate-600">
+                    <p><strong className="text-slate-700">Briefing:</strong> {m.briefing}</p>
+                    {m.steps.map((step, i) => (
+                      <div key={step.id} className="rounded border border-slate-200 bg-white p-2">
+                        <MissionStepSummary step={step} />
+                        {i < m.steps.length - 1 && null}
+                      </div>
+                    ))}
+                    <div>
+                      <ReferenceList references={m.references} title="Fonts de la missió" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!isHumanReviewed(m.provenance) && (
+                        <button
+                          type="button"
+                          onClick={() => markMissionReviewed(m.id)}
+                          className="flex items-center gap-1 rounded-md border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          <CheckCircle size={11} aria-hidden="true" /> He revisat aquesta missió
+                        </button>
+                      )}
+                      {isHumanReviewed(m.provenance) && (
+                        <button
+                          type="button"
+                          onClick={() => unmarkMissionReviewed(m.id)}
+                          className="flex items-center gap-1 rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                        >
+                          <Undo2 size={11} aria-hidden="true" /> Retirar revisió
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => deleteCustomMission(m.id)}
+                        className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2 py-1 text-xs font-bold text-red-700 hover:bg-red-100"
+                      >
+                        <Trash2 size={11} aria-hidden="true" /> Esborrar missió
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {totalCustomCount > 0 && (
           <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
               Circuit Docent → Alumne · Paquet d’aula

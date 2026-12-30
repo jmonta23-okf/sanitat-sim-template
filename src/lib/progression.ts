@@ -42,6 +42,7 @@ export interface ProgressionModule {
 /** XP d'aquest intent avaluable; 0 per a Línia Vermella o esdeveniment de sistema. */
 function xpForLog(log: ActionLog): number {
   if (log.action === 'red_line') return 0;
+  if (log.redLine === true) return 0;
   if (normalizeEventType(log) === 'system_event') return 0;
   const isRedLineAttempt =
     log.isError === true && (log.details ?? '').includes(':lv');
@@ -53,6 +54,7 @@ function xpForLog(log: ActionLog): number {
 
 function isRedLineLog(log: ActionLog): boolean {
   if (log.action === 'red_line') return true;
+  if (log.redLine === true) return true;
   return log.isError === true && (log.details ?? '').includes(':lv');
 }
 
@@ -85,9 +87,9 @@ export function computeProgression(
   let bestSafetyStreak = 0;
 
   for (const log of sorted) {
-    if (log.action === 'red_line') {
+    if (log.action === 'red_line' || log.redLine === true) {
       safetyStreak = 0;
-      continue;
+      if (normalizeEventType(log) === 'system_event') continue;
     }
     if (normalizeEventType(log) === 'system_event') continue;
     const isRedLine = isRedLineLog(log);
