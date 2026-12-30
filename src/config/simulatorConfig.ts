@@ -24,7 +24,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: SIMULATOR_ID,
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '1.3.3',
+  version: '2.0.0-alpha.1',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -77,4 +77,9 @@ export const simulatorConfig: SimulatorConfig = {
   sampleReferences: [...contentReferences],
   defaultTeacherPinFallback: '1234',
   curriculumFramework: 'LOE',
+  theme: {
+    preset: 'clinical-blue',
+    workplaceName: 'Unitat Clínica',
+    shiftLabel: 'Torn de matí',
+  },
 };

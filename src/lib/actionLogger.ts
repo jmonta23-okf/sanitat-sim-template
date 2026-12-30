@@ -10,6 +10,9 @@ import { nowMs } from './clock';
 import { SYSTEM_ACTIONS, type EventType } from './analytics';
 import { findModule } from './curriculum';
 
+/** Esdeveniment de finestra perquè la barra de consola refresqui el progrés. */
+export const LOGS_UPDATED_EVENT = 'sim:logs-updated';
+
 export interface LogActionInput {
   studentId: string;
   moduleId: string;
@@ -54,5 +57,6 @@ export async function logAction(input: LogActionInput): Promise<LogRow> {
     ...(input.details !== undefined ? { details: input.details } : {}),
   };
   await db.actionLogs.add(entry);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(LOGS_UPDATED_EVENT));
   return entry;
 }

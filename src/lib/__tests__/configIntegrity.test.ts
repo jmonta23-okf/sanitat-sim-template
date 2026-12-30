@@ -154,7 +154,7 @@ describe('configIntegrity: package.json', () => {
 
   it('llicència GPL-3.0-only i versió semàntica', () => {
     expect(pkg.license).toBe('GPL-3.0-only');
-    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
   });
 
   it('sense react-hook-form, three ni bindings de plataforma a dependencies', () => {

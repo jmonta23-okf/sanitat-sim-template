@@ -6,9 +6,72 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+:root {
+  --sim-primary: #0f766e;
+  --sim-primary-hover: #115e59;
+  --sim-primary-soft: #ccfbf1;
+  --sim-accent: #14b8a6;
+  --sim-header-bg: #134e4a;
+  --sim-header-text: #f0fdfa;
+  --sim-border: #99f6e4;
+}
+
 @layer base {
   body {
     @apply bg-slate-50 text-slate-900 font-sans antialiased;
+  }
+}
+
+/* Micro-interaccions subtils: només si l'usuari no demana reduir moviment. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes sim-card-enter-keyframes {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes sim-alert-once-keyframes {
+    0% {
+      transform: translateX(0);
+    }
+    25% {
+      transform: translateX(-2px);
+    }
+    50% {
+      transform: translateX(2px);
+    }
+    75% {
+      transform: translateX(-1px);
+    }
+    100% {
+      transform: translateX(0);
+    }
+  }
+  @keyframes sim-toast-in-keyframes {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .sim-card-enter {
+    animation: sim-card-enter-keyframes 220ms ease-out both;
+  }
+  .sim-alert-once {
+    animation: sim-alert-once-keyframes 380ms ease-out 1;
+  }
+  .sim-toast-in {
+    animation: sim-toast-in-keyframes 220ms ease-out both;
+  }
+  .sim-progress-fill {
+    transition: width 420ms ease-out;
   }
 }
 

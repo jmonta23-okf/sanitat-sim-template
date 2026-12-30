@@ -328,3 +328,18 @@ derivat OK (161 tests) · E2E 3/3.
 - **Docs:** `NOTICE.md` amb la citació completa de les *Orientacions* (1a edició setembre 2026, publicada el 10/12/2026, handle 20.500.12694/8382), `README.md` sense rutes privades, `AGENTS.md` amb `dist/ < 1,5 MB`.
 
 Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 15 fitxers / 187 tests · build OK · `verify:derivative` OK · E2E 3/3.
+
+
+---
+
+## Sessió · v2.0.0-alpha.1 — Workstation Shell, skins configurables, game feel i WebAudio
+
+- **Skins (`themePresets.ts` + `theme` a `SimulatorConfig`):** 5 presets (teal, clinical-blue, pharmacy-emerald, emergency-red, slate) amb tokens `--sim-*` aplicats a l’arrel (`themeCssVariables`), contrast WCAG AA verificat amb funció real sRGB (`theme.test.ts`). El derivat `tes-pilot` de `verify-derivative.mjs` usa `emergency-red` + «Central d’Emergències» / «Guàrdia de nit».
+- **Progrés honest (`progression.ts`):** XP només d’intents avaluables (1a = 100, reintent = 50, error sense LV = 10, LV = 0, system_event = 0), rangs adults (Incorporació, Pràctiques guiades, Suport de guàrdia, Referent de torn), ratxa de seguretat (`safetyStreak`/`bestSafetyStreak`) i progrés del torn; tests a `progression.test.ts`.
+- **WebAudio (`clinicalAudio.ts`):** sintetitzador natiu sense assets, OFF per defecte i persistit (`${STORAGE_PREFIX}:sound`), 5 sons discrets (`click`, `success`, `warning`, `redLine`, `unlock`), no-op segur sense `AudioContext`; tests a `clinicalAudio.test.ts`.
+- **WorkstationBar + ProgressionToast + CaseShiftStrip:** barra de consola clínica amb lloc/torn, rang + barra XP animada, ratxa, progrés del torn, so ON/OFF accessible i Documentació/Canviar perfil; toast no bloquejant de rang/insígnia; franja «Cas entrant» amb toggle DUA «Amagar cronòmetre visual» a `DemoActivity` i `AuditAiStation` (la durada interna es continua registrant).
+- **Micro-interaccions (`src/index.css`):** `sim-card-enter`, `sim-alert-once` (una sola vegada), `sim-toast-in` i transició de la barra d’XP, totes dins `@media (prefers-reduced-motion: no-preference)`.
+- **E2E:** comprovacions de WorkstationBar, so OFF→ON persistent a F5, ratxa 0 després de LV, 150 XP → «Pràctiques guiades» i 2 seguits, i `prefers-reduced-motion` amb `animationName: none` (4 tests).
+- **Versió 2.0.0-alpha.1** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md` i aquest registre.
+
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 18 fitxers / 206 tests · build OK · `verify:derivative` OK · E2E 4/4.

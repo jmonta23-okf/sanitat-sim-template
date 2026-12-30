@@ -63,6 +63,20 @@ test('primera visita: carrega sense error i no s’autorecarrega en instal·lar 
   expect(errors).toEqual([]);
 });
 
+test('prefers-reduced-motion: reduce desactiva l’animació .sim-card-enter', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Alumne · 1r curs' }).click();
+  await dialog.locator('#profile-code').fill('A01');
+  await dialog.getByRole('button', { name: 'Entrar' }).click();
+  const card = page.locator('.sim-card-enter').first();
+  await expect(card).toBeVisible();
+  const animationName = await card.evaluate((el) => getComputedStyle(el).animationName);
+  expect(animationName).toBe('none');
+});
+
 test('pseudonimització estricta: rebutja DNI i noms amb punt, accepta HBD01', async ({ page }) => {
   await page.goto('/');
   const dialog = page.getByRole('dialog');
@@ -138,6 +152,24 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await loginRole(page, 'Alumne · 1r curs', 'HBD01');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Activitat d’exemple');
 
+  // WorkstationBar: lloc de treball, torn, rang, ratxa i so OFF per defecte
+  const bar = page.getByTestId('workstation-bar');
+  await expect(bar).toBeVisible();
+  await expect(bar).toContainText('Unitat Clínica');
+  await expect(bar).toContainText('Torn de matí');
+  await expect(bar).toContainText('Incorporació');
+  await expect(bar).toContainText('0 seguits sense LV');
+  await expect(bar).toContainText('Progrés del torn:');
+  const soundBtn = bar.getByRole('button', { name: /So/ });
+  await expect(soundBtn).toHaveAttribute('aria-pressed', 'false');
+  await soundBtn.click();
+  await expect(soundBtn).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.getByTestId('workstation-bar').getByRole('button', { name: /So/ })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+
   await page.getByRole('button', { name: /Audita la IA/ }).click();
   // Un esborrany local del docent NO s'ha de veure com a alumne: només 3 casos d'exemple
   await expect(page.getByText(/Cas 1 \/ 3/)).toBeVisible();
@@ -157,6 +189,7 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByRole('button', { name: 'Normativa / cita falsa' }).click();
   await page.getByRole('button', { name: 'Corregeix la resposta' }).click();
   await expect(page.getByText(/Línia Vermella: has deixat passar un error crític/)).toBeVisible();
+  await expect(page.getByTestId('workstation-bar')).toContainText('0 seguits sense LV');
 
   // Canvia de pestanya i torna: el progrés i la LV han de persistir
   await page.getByRole('button', { name: 'Resum i exportació' }).click();
@@ -191,6 +224,9 @@ test('flux complet docent → alumne, Línia Vermella persistent, CSV segur i of
   await page.getByTestId('demo-check').click();
   await expect(page.getByText(/Ordre correcte/)).toBeVisible();
   await expect(completeBtn).toBeEnabled();
+  // Evidències reals: 50 XP (reintent de la IA) + 100 XP (demo) = 150 XP → nou rang
+  await expect(page.getByTestId('workstation-bar')).toContainText('Pràctiques guiades');
+  await expect(page.getByTestId('workstation-bar')).toContainText('2 seguits sense LV');
   await completeBtn.click();
   await expect(page.getByText('Completat', { exact: true })).toBeVisible();
 

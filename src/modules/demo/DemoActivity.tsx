@@ -15,6 +15,8 @@ import { logAction } from '../../lib/actionLogger';
 import { nowMs } from '../../lib/clock';
 import { attemptStore, type CaseAttemptState } from '../../lib/attemptStore';
 import { readReflection } from '../../lib/reflection';
+import { playClinicalSound } from '../../lib/clinicalAudio';
+import { CaseShiftStrip } from '../../components/shared/CaseShiftStrip';
 import {
   BREACH_ORDER,
   BREACH_STEPS,
@@ -77,11 +79,13 @@ export const DemoActivity: FC = () => {
 
   const pickStep = (id: string) => {
     if (busy || evaluation || selected.includes(id)) return;
+    playClinicalSound('click');
     setSelected((prev) => [...prev, id]);
   };
 
   const removeStep = (id: string) => {
     if (busy || evaluation) return;
+    playClinicalSound('click');
     setSelected((prev) => prev.filter((s) => s !== id));
   };
 
@@ -90,12 +94,14 @@ export const DemoActivity: FC = () => {
       setEvaluation(null);
       setStartedAt(nowMs());
     }
+    playClinicalSound('click');
     setSelected([]);
   };
 
   const check = async () => {
     if (!studentId || busy || evaluation) return;
     const res = evaluateProcedure(selected);
+    playClinicalSound(res.correct ? 'success' : 'warning');
     setEvaluation(res);
     setBusy(true);
     try {
@@ -126,6 +132,7 @@ export const DemoActivity: FC = () => {
   const markComplete = async () => {
     if (!studentId || busy || evaluation?.correct !== true) return;
     setBusy(true);
+    playClinicalSound('success');
     try {
       await logAction({
         studentId,
@@ -152,7 +159,18 @@ export const DemoActivity: FC = () => {
   );
 
   return (
-    <section className="space-y-4">
+    <section className="sim-card-enter space-y-4">
+      <CaseShiftStrip
+        key={DEMO_CASE_ID}
+        caseLabel="Activitat d’exemple · possible bretxa de dades"
+        status={
+          evaluation
+            ? evaluation.correct
+              ? 'Cas superat'
+              : 'Revisa l’ordre'
+            : 'En curs'
+        }
+      />
       <div className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-bold text-slate-800">
           Activitat d’exemple · Possible bretxa de dades

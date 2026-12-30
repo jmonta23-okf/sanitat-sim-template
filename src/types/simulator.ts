@@ -6,6 +6,23 @@
 
 export type SimulatorRole = 'student_year1' | 'student_year2' | 'teacher';
 
+/** Skins configurables del simulador (vegeu `src/lib/themePresets.ts`). */
+export type SimulatorThemePreset =
+  | 'teal'
+  | 'clinical-blue'
+  | 'pharmacy-emerald'
+  | 'emergency-red'
+  | 'slate';
+
+export interface SimulatorTheme {
+  /** Només canviar aquesta línia re-tematitza tot el derivat. */
+  preset: SimulatorThemePreset;
+  /** Nom del lloc de treball (p. ex. «Unitat Clínica»). */
+  workplaceName: string;
+  /** Etiqueta del torn (p. ex. «Torn de matí»). */
+  shiftLabel: string;
+}
+
 export interface SimulatorModuleConfig {
   /** Identificador curt i estable (sense accents ni espais). */
   id: string;
@@ -63,4 +80,6 @@ export interface SimulatorConfig {
    * Personalitza les etiquetes del peu i de la documentació (vegeu docs/adr/0002).
    */
   curriculumFramework: 'LOE' | 'LOGSE';
+  /** Tema visual, lloc de treball i torn (opcional; per defecte, preset teal). */
+  theme?: SimulatorTheme;
 }

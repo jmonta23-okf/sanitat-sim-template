@@ -107,6 +107,11 @@ export const simulatorConfig: SimulatorConfig = {
   sampleReferences: [...contentReferences],
   defaultTeacherPinFallback: '9876',
   curriculumFramework: 'LOE',
+  theme: {
+    preset: 'emergency-red',
+    workplaceName: 'Central d’Emergències',
+    shiftLabel: 'Guàrdia de nit',
+  },
 };
 `;
 
