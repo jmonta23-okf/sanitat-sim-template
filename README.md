@@ -102,7 +102,7 @@ npm run preview        # serveix dist/
 | `npm run preview` | Serveix `dist/` |
 | `npm run lint` | ESLint (objectiu: 0 errors i 0 warnings) |
 | `npm run lint:fix` | ESLint amb `--fix` |
-| `npm test` | Vitest (15 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `baseContentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`) |
+| `npm test` | Vitest (19 fitxers: `panicRgpd`, `exportSchema`, `glossarySearch`, `evidenceAndBadges`, `configIntegrity`, `okfGovernance`, `customCases`, `glossaryAnki`, `aiAuditEngine`, `classroomWorkflow`, `contentLegal`, `baseContentLegal`, `serviceWorker`, `studentCode`, `sprintBHelpers`, `theme`, `progression`, `clinicalAudio`, `missionEngine`) |
 | `npm run test:e2e` | Playwright (Chromium): `tests/e2e/classroom.spec.ts` amb servidor local que simula la redirecció `308 /index.html → /` de Cloudflare; flux complet docent → alumne, offline i Pànic. En local, si cal, apunta `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` al binari de Chromium disponible |
 | `npm run test:watch` | Vitest en mode watch |
 | `npm run verify:derivative` | Copia el projecte a un directori temporal, hi sobreescriu `simulatorConfig.ts` i `src/content/` amb un derivat fictici (`tes-pilot`) i hi executa `tsc -b`, `vitest run` i `vite build` (al CI demostra que personalitzar no trenca res) |
@@ -129,12 +129,14 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 | Exportació | `src/lib/exportSchema.ts` (zod v1, `anonymized: true` per defecte, `dedupeLogs`, `buildAggregatedCsv` amb BOM UTF-8 + `;` + `,`), `src/lib/reflection.ts` |
 | Dades locals | `src/lib/db.ts` (Dexie v1: `actionLogs`, `aliasToNiaMap` només local del docent), `src/lib/actionLogger.ts`, `src/lib/analytics.ts` (intents avaluables vs esdeveniments de sistema), `src/lib/attemptStore.ts` (intents i Línies Vermelles persistents) |
 | Governança OKF v0.3 | `src/lib/okfGovernance.ts` (`OkfProvenance`, `trustStatus`, `validateProvenance`, `auditProvenance`, `importPendingProvenance`), `src/lib/sampleContent.ts`, `src/components/shared/TrustBadge.tsx` |
-| Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 3 casos d'exemple) i `src/components/shared/AuditAiStation.tsx` |
+| Motor «Audita la IA» | `src/lib/aiAuditEngine.ts` (mecànica pura + 3 casos d'exemple), `src/lib/deterministicShuffle.ts` i `src/components/shared/AuditAiStation.tsx` |
+| Workstation Shell | `src/components/shared/WorkstationBar.tsx`, `ProgressionToast.tsx`, `CaseShiftStrip.tsx`, `src/lib/progression.ts`, `src/lib/clinicalAudio.ts` (WebAudio OFF per defecte), `src/lib/themePresets.ts` (5 *presets*: `teal`, `clinical-blue`, `pharmacy-emerald`, `emergency-red`, `slate`; tokens `--sim-*` amb contrast AA) |
+| MissionRunner | `src/lib/missionEngine.ts` (5 mecàniques: `dialogue`, `sequence`, `classify`, `inspect`, `numeric_check`), `src/lib/missionProgress.ts`, `src/content/missions.ts` (2 missions d'exemple), `src/components/shared/MissionRunnerStation.tsx` i `ShiftReportCard.tsx` («Informe de Torn») |
 | Factor Montse | `src/lib/customCasesSchema.ts` (zod: casos + `ClassroomPackV1Schema`), `src/lib/customCasesStore.ts` (revisió humana local), `src/lib/classroomPackStore.ts` (paquet carregat per l'alumne), bloc «Casos personalitzats» al panell docent, botó «Carregar paquet de l'aula» a l'estació, `docs/PAQUET_LLM_CASOS.md` |
 | Glossari i Anki | `src/lib/glossaryAnki.ts` (`<id>-glossari-anki.tsv`), flashcards al `DocumentationModal` |
-| Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (4 insígnies derivades d'evidències) |
+| Motors pedagògics | `src/lib/evidence.ts` (evidències per mòdul), `src/lib/badges.ts` (5 insígnies derivades d'evidències, inclosa «Torn completat») |
 | Panell docent | `src/modules/teacher/TeacherDashboard.tsx` (importació múltiple `.json`/`.csv`, zod, dedupe, KPIs, Recharts, `<details>` de reflexions, mapa àlies↔NIA, CSV agregat) |
-| Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export pseudonimitzat amb codi/àlies) |
+| Alumne | `src/components/shared/StudentDebrief.tsx` (resum, reflexió ≤ 1.000 caràcters, export pseudonimitzat amb codi/àlies); `WorkstationBar` (rang, XP, ratxa de seguretat, progrés del torn i so ON/OFF) |
 | Shared | `DocumentationModal.tsx` (4 pestanyes configurables + glossari cercable NFD), `ReferenceList.tsx`, `PwaNotice.tsx`, `src/hooks/useDialogA11y.ts` |
 | PWA | `sanitatSimServiceWorker()` a `vite.config.ts`, `public/manifest.json` (`lang: "ca"`, icones 192/512 `any` + `maskable`), `public/_headers` |
 | Exemple | `src/modules/demo/DemoActivity.tsx` (acció → Dexie → `StudentDebrief` → export → `TeacherDashboard`) |
@@ -142,7 +144,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 ### Flux de prova manual
 
 1. `npm run dev` i entra com a alumne amb el codi `A01`.
-2. A **Activitat d'exemple**, prem «Respon correctament», «Respon amb error» i «Marca el mòdul com a completat».
+2. A **Activitat d'exemple**, ordena els 4 passos del protocol, comprova l'ordre i prem «Marca el mòdul com a completat»; a **Missions del torn**, resol una missió fins a l'«Informe de Torn».
 3. Ves a **Resum i exportació**, escriu una reflexió i prem **Exporta el JSON pseudonimitzat (codi/àlies)**.
 4. Canvia de perfil → **Docent** → PIN `1234` → importa el JSON descarregat.
 5. Comprova els KPIs, la gràfica per mòdul, les reflexions i exporta el CSV agregat.
@@ -167,7 +169,7 @@ No hi ha cap fitxer `.env.example` al repo (es documenta aquí, tal com demana l
 
 ## Qualitat
 
-`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 15 fitxers · 187 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 3 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
+`npx tsc -b` (0 errors) · `npm run lint` (0 errors / 0 warnings) · `npm test` (Vitest 19 fitxers · 221 tests) · `npm run build` · `npm run verify:derivative` · `npm run test:e2e` (Playwright 4 tests) · CI a `.github/workflows/ci.yml` (Node 22: `npm ci` → `tsc -b` → `lint` → `test` → `build` → derivat → Playwright, amb `contents: read`).
 
 El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no arrossegui restes d'altres simuladors anteriors, dominis escolars, IPs internes de xarxa local ni peticions a Google Fonts.
 
@@ -178,6 +180,8 @@ El test `src/lib/__tests__/configIntegrity.test.ts` vigila que la plantilla no a
 - Codi: **GNU GPL v3.0** (`LICENSE`).
 - Continguts i documentació: **CC BY-SA 4.0** (`LICENSE-CONTENT.md`), compatible amb la GPL-3.0 i alineada amb els nodes OKF del centre.
 - Declaració d'ús d'IA (art. 50 RIA), RGPD i art. 32 TRLPI: `NOTICE.md`.
+
+**Versió:** v2.0.0 (2026-12-30) — **Workstation Shell** amb `WorkstationBar` (rang professional, XP d'evidències reals, ratxa de seguretat, progrés del torn 2/2, so WebAudio **OFF per defecte** i botó ON/OFF persistent), **5 *presets* de tema** (`teal`, `clinical-blue`, `pharmacy-emerald`, `emergency-red`, `slate`) amb tokens `--sim-*` i contrast WCAG AA, **MissionRunner** amb 5 mecàniques en JSON (`dialogue`, `sequence`, `classify`, `inspect`, `numeric_check`) i progrés persistent, **«Informe de Torn»** amb durada real, XP coherent, `ReferenceList` i `TrustBadge`, `ActionLog.redLine` explícit, insígnia «Torn completat», missions dins el `ClassroomPack` (declared-in-pack), animacions dins `prefers-reduced-motion`, tests nous (`theme`, `progression`, `clinicalAudio`, `missionEngine`) i E2E ampliat.
 
 **Versió:** v1.3.2 (2026-12-29) — Sprint P1/P2 de l'auditoria independent: propagació real d'errors al Pànic RGPD, neutralització de fórmules CSV amb espais/salts i a Anki, bloqueig de DNI/NIE amb `_` i telèfons de 9 dígits, revalidació zod de `localStorage` (paquets i casos), enllaços només http(s), `module_complete` únic a la demo, `staleAfter` dinàmic amb `courseEndIso()` i timestamps ISO estrictes, contrast AA i textos/documentació alineats (RIA 2026/1744, TRLPI art. 13/32, NIA, 3 casos), `contentLegal` desacoblat del contingut base i E2E ampliat (F5 docent, `declared-in-pack`, esborrany local invisible).
 

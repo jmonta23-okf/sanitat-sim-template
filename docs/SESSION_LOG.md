@@ -359,4 +359,13 @@ Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 18 fitxers / 206 tests · build 
 - **Tests:** `missionEngine.test.ts`, ampliació de `baseContentLegal.test.ts` (`describe.skipIf(!isBase)`), `verify-derivative.mjs` amb missió pilot pròpia, E2E amb missió completa fins a l’Informe de Torn i comprovació de `mission_complete` al CSV.
 - **Versió 2.0.0-alpha.2** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md` i aquest registre.
 
-Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 19 fitxers / 220 tests · build OK · `verify:derivative` OK · E2E 4/4.
+Verificacions: `tsc -b` 0 · lint 0/0 · Vitest 19 fitxers / 221 tests · build OK · `verify:derivative` OK · E2E 4/4.
+
+
+---
+
+## Sessió · v2.0.0 — Tancament estable (merge `feat/v2-workstation-shell`)
+
+- **Integrat a `main`:** Workstation Shell (`WorkstationBar`, `ProgressionToast`, `CaseShiftStrip`, `progression.ts`, `clinicalAudio.ts`, `themePresets.ts` amb 5 presets AA), MissionRunner (5 mecàniques, `deterministicShuffle.ts`, `missionProgress.ts`, `missions.ts` amb 2 missions, `MissionRunnerStation.tsx`, `ShiftReportCard.tsx`) i missions al `ClassroomPack`/panell docent.
+- **Versió estable 2.0.0** a `package.json`, `package-lock.json`, `simulatorConfig.ts`, `index.md`, `README.md` i aquest registre; `README.md` i `index.md` alineats amb WorkstationBar (Rang, XP, Ratxa, Progrés del torn, So OFF per defecte), els 5 presets de `theme` i MissionRunner/Informe de Torn.
+- **Verificacions finals:** `tsc -b` 0 · lint 0/0 · Vitest 19 fitxers / 221 tests · build OK (`dist/` < 1,5 MB) · `verify:derivative` OK · Playwright E2E 4/4.
