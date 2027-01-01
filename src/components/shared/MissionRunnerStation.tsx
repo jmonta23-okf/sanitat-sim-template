@@ -4,6 +4,9 @@
  * Tot és accessible per clic i teclat (sense drag & drop): diàleg, seqüència,
  * classificació amb <select>, inspecció d'afirmacions i comprovació numèrica.
  * El progrés, les respostes i la Línia Vermella persisteixen per alumne.
+ * El recompte d'intents és per missió completada (no per pas): una missió feta
+ * a la primera registra `attempts === 1`. Si un pas falla, l'alumne pot
+ * «Revisar i rectificar el pas» immediatament, conservant el 1r intent.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +37,8 @@ import {
   dropStaleMissions,
   emptyMissionProgress,
   readMissionProgress,
+  recordStepResult,
+  rectifyStep,
   writeMissionProgress,
   type MissionProgressState,
 } from '../../lib/missionProgress';
@@ -72,12 +77,21 @@ function hasAnswer(step: MissionStep, answer: MissionAnswer | undefined): boolea
   return answer.value.trim().length > 0;
 }
 
+function initialMissionId(): string {
+  if (typeof window === 'undefined') return contentMissions[0]?.id ?? '';
+  const hash = window.location.hash;
+  const q = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  const requested = new URLSearchParams(q).get('missio');
+  return requested ?? contentMissions[0]?.id ?? '';
+}
+
 interface MissionPlayerProps {
   mission: MissionDefinition;
   studentId: string;
+  guided: boolean;
 }
 
-function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
+function MissionPlayer({ mission, studentId, guided }: MissionPlayerProps) {
   const revision = missionRevision(mission);
   const [progress, setProgress] = useState<MissionProgressState>(() =>
     dropStaleMissions(readMissionProgress(studentId, mission.id), [mission])
@@ -105,12 +119,15 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
   const step = mission.steps[safeIndex];
   const answer = progress.answers[step.id];
   const result = progress.results[step.id];
+  const stepRecord = progress.steps[step.id];
   const activeRedLine = hasActiveRedLine(persisted) || progress.redLine;
   const reportRun = lastRun ?? evaluateMissionRun(mission, progress.results);
+  const reportRedLine =
+    reportRun.redLine || progress.firstRedLine || (activeRedLine && !reportRun.passed);
   const effectiveReportRun = {
     ...reportRun,
-    redLine: reportRun.redLine || (activeRedLine && !reportRun.passed),
-    passed: reportRun.passed && !(activeRedLine && !reportRun.passed),
+    redLine: reportRedLine,
+    passed: reportRun.passed && !reportRedLine,
   };
 
   const updateAnswer = (nextAnswer: MissionAnswer) => {
@@ -130,32 +147,45 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
     else if (evaluation.passed) playClinicalSound('success');
     else playClinicalSound('warning');
 
-    const nextResults = { ...progress.results, [step.id]: evaluation };
+    let next = recordStepResult(
+      {
+        ...progress,
+        index: safeIndex,
+        answers: { ...progress.answers, [step.id]: answer },
+        revs: { ...progress.revs, [mission.id]: revision },
+      },
+      step.id,
+      evaluation
+    );
+    const nextResults = next.results;
     const done = mission.steps.every((s) => Boolean(nextResults[s.id]));
-    let run = evaluateMissionRun(mission, nextResults);
 
-    const recorded = attemptStore.recordAttempt(studentId, mission.id, {
-      passed: done && run.passed && !run.redLine,
-      redLine: evaluation.redLine,
-    });
-    setPersisted(recorded.state);
-
-    if (hasActiveRedLine(recorded.state) && !run.passed) {
-      run = { ...run, redLine: true, passed: false };
+    if (!done) {
+      // Pas intermedi: NO es registra cap intent; només es marca la LV persistent.
+      if (evaluation.redLine) {
+        const marked = attemptStore.markRedLine(studentId, mission.id);
+        setPersisted(marked.state);
+      }
+      save(next);
+      return;
     }
-    let next: MissionProgressState = {
-      ...progress,
-      index: safeIndex,
-      results: nextResults,
-      revs: { ...progress.revs, [mission.id]: revision },
-      redLine: progress.redLine || evaluation.redLine,
-    };
 
     if (done && !progress.completed) {
+      let run = evaluateMissionRun(mission, nextResults);
+      const firstRedLine = next.firstRedLine;
+      const incident = run.redLine || firstRedLine;
+      run = { ...run, redLine: incident, passed: run.passed && !incident };
+      // UN sol intent registrat en completar la missió.
+      const recorded = attemptStore.recordAttempt(studentId, mission.id, {
+        passed: run.passed && !run.redLine,
+        redLine: run.redLine,
+      });
+      setPersisted(recorded.state);
       const duration = elapsedMs(startedAt);
       setLastDuration(duration);
       setLastIsRetry(runIsRetry);
       setLastRun(run);
+      const rectifiedCount = Object.values(next.steps).filter((rec) => rec.rectified).length;
       await logAction({
         studentId,
         moduleId: MODULE_ID,
@@ -166,12 +196,22 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
         isRetry: runIsRetry,
         redLine: run.redLine,
         startedAt,
-        details: `${mission.id}:${run.passed ? 'pass' : 'fail'}:${run.redLine ? 'lv' : 'ok'}`,
-        curriculumTags: mission.curriculumTags ?? ['RA1', 'RA2'],
+        details: `${mission.id}:${run.passed ? 'pass' : 'fail'}:${run.redLine ? 'lv' : 'ok'}${
+          firstRedLine ? ':first-lv' : ''
+        }${rectifiedCount > 0 ? `:rectified-${rectifiedCount}` : ''}`,
+        // Mai no s'inventen etiquetes curriculars: si la missió no en declara, cap.
+        curriculumTags: mission.curriculumTags ?? [],
       });
       next = { ...next, completed: true };
     }
     save(next);
+  };
+
+  /** Rectificació immediata del pas fallat (conserva el 1r intent). */
+  const rectify = () => {
+    if (!result || result.passed || progress.completed) return;
+    playClinicalSound('click');
+    save(rectifyStep(progress, step.id));
   };
 
   const nextStep = () => {
@@ -219,9 +259,14 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           </div>
           <TrustBadge provenance={mission.provenance} todayIso={TODAY_ISO} />
         </div>
-        <p className="mt-2 rounded-lg bg-slate-50 p-2.5 text-xs leading-relaxed text-slate-700">
+        <p className="mt-2 rounded-lg bg-slate-50 p-2.5 text-sm leading-relaxed text-slate-700">
           {mission.briefing}
         </p>
+        {mission.learningObjective && (
+          <p className="mt-2 text-sm leading-relaxed text-slate-700">
+            <strong>Objectiu:</strong> {mission.learningObjective}
+          </p>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-full bg-slate-100 px-2.5 py-1 font-bold text-slate-700">
             Pas {safeIndex + 1} de {mission.steps.length}
@@ -247,7 +292,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
       {activeRedLine && !effectiveReportRun.passed && (
         <div
           role="alert"
-          className="sim-alert-once flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+          className="sim-alert-once flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
         >
           <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <p className="font-semibold">
@@ -261,6 +306,8 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           mission={mission}
           run={effectiveReportRun}
           stepResults={progress.results}
+          stepRecords={progress.steps}
+          firstRedLine={progress.firstRedLine}
           durationMs={lastDuration > 0 ? lastDuration : 1}
           isRetry={lastIsRetry}
           todayIso={TODAY_ISO}
@@ -268,8 +315,28 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
         />
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
+          {step.hintText && (
+            <div className="mb-3">
+              {guided ? (
+                <aside className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                  <p className="text-xs font-bold uppercase tracking-wider text-blue-800">
+                    Mode guiat · 1r curs
+                  </p>
+                  <p className="mt-1 leading-relaxed">{step.hintText}</p>
+                </aside>
+              ) : (
+                <details className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">
+                  <summary className="cursor-pointer font-semibold">
+                    Veure pista (opcional)
+                  </summary>
+                  <p className="mt-1 leading-relaxed">{step.hintText}</p>
+                </details>
+              )}
+            </div>
+          )}
+
           {step.kind === 'dialogue' && (
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2 text-sm">
               <p className="rounded-lg bg-slate-50 p-2 text-slate-700">
                 <strong>{step.speaker}</strong> · {step.speakerRole}
               </p>
@@ -299,11 +366,11 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           )}
 
           {step.kind === 'sequence' && (
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-sm">
               <p className="font-semibold text-slate-900">{step.instruction}</p>
               <div className="grid gap-3 lg:grid-cols-2">
                 <div>
-                  <p className="font-bold uppercase tracking-wider text-slate-600">Passos disponibles</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">Passos disponibles</p>
                   <ul className="mt-2 space-y-1.5">
                     {sequenceItems
                       .filter((item) => !(answer?.kind === 'sequence' && answer.order.includes(item.id)))
@@ -326,7 +393,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
                   </ul>
                 </div>
                 <div>
-                  <p className="font-bold uppercase tracking-wider text-slate-600">El teu ordre</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-600">El teu ordre</p>
                   {answer?.kind === 'sequence' && answer.order.length > 0 ? (
                     <ol className="mt-2 space-y-1.5">
                       {answer.order.map((id, index) => {
@@ -368,7 +435,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           )}
 
           {step.kind === 'classify' && (
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-sm">
               <p className="font-semibold text-slate-900">{step.instruction}</p>
               <ul className="space-y-2">
                 {step.items.map((item) => {
@@ -388,7 +455,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
                           current[item.id] = e.target.value;
                           updateAnswer({ kind: 'classify', assignments: current });
                         }}
-                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800"
+                        className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-800"
                       >
                         <option value="">Tria una cubeta…</option>
                         {step.buckets.map((bucket) => (
@@ -405,7 +472,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           )}
 
           {step.kind === 'inspect' && (
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3 text-sm">
               <p className="font-semibold text-slate-900">{step.instruction}</p>
               <div className="rounded-lg border-l-4 border-slate-300 bg-slate-50 p-3 italic text-slate-700">
                 <p className="not-italic font-bold text-slate-800">{step.documentTitle}</p>
@@ -447,7 +514,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
           )}
 
           {step.kind === 'numeric_check' && (
-            <div className="space-y-2 text-xs">
+            <div className="space-y-2 text-sm">
               <p className="font-semibold text-slate-900">{step.instruction}</p>
               <label htmlFor={`numeric-${mission.id}`} className="block font-semibold text-slate-700">
                 {step.parameterLabel} {step.unit ? `(${step.unit})` : ''}
@@ -459,7 +526,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
                 disabled={Boolean(result)}
                 value={answer?.kind === 'numeric_check' ? answer.value : ''}
                 onChange={(e) => updateAnswer({ kind: 'numeric_check', value: e.target.value })}
-                className="w-40 rounded-md border border-slate-300 px-2 py-1.5 text-xs text-slate-900"
+                className="w-40 rounded-md border border-slate-300 px-2 py-1.5 text-sm text-slate-900"
               />
               <p className="flex items-center gap-1 text-slate-600">
                 <Info size={12} aria-hidden="true" /> Pots fer servir coma o punt decimal.
@@ -469,7 +536,9 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
 
           {result && (
             <div
-              className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-xs ${
+              role={result.redLine ? 'alert' : 'status'}
+              aria-live={result.redLine ? 'assertive' : 'polite'}
+              className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-sm ${
                 result.redLine
                   ? 'bg-red-50 text-red-900'
                   : result.passed
@@ -489,8 +558,18 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
                     : result.passed
                       ? `Pas superat · ${result.scorePct} %`
                       : `Pas no superat · ${result.scorePct} %`}
+                  {stepRecord?.rectified && result.passed ? ' · rectificat' : ''}
                 </p>
                 <p className="mt-0.5 leading-relaxed">{result.feedback}</p>
+                {stepRecord?.firstResult && !stepRecord.firstResult.passed && (
+                  <p className="mt-1 text-sm font-semibold">
+                    1r intent:{' '}
+                    {stepRecord.firstResult.redLine
+                      ? 'Línia Vermella'
+                      : `no superat (${stepRecord.firstResult.scorePct} %)`}
+                    {stepRecord.rectified && result.passed ? ' → rectificació superada' : ''}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -500,7 +579,7 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
               <button
                 type="button"
                 onClick={prevStep}
-                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
               >
                 ← Pas anterior
               </button>
@@ -510,17 +589,26 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
                 type="button"
                 disabled={!answer || !hasAnswer(step, answer)}
                 onClick={() => void check()}
-                className="rounded-md px-3 py-1.5 text-xs font-bold text-white hover:opacity-90 disabled:opacity-50"
+                className="rounded-md px-3 py-1.5 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
                 style={{ backgroundColor: 'var(--sim-primary)' }}
               >
                 Corregeix el pas
+              </button>
+            )}
+            {result && !result.passed && (
+              <button
+                type="button"
+                onClick={rectify}
+                className="rounded-md border border-blue-300 bg-blue-50 px-3 py-1.5 text-sm font-bold text-blue-800 hover:bg-blue-100"
+              >
+                Revisar i rectificar el pas
               </button>
             )}
             {result && safeIndex < mission.steps.length - 1 && (
               <button
                 type="button"
                 onClick={nextStep}
-                className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900"
+                className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-bold text-white hover:bg-slate-900"
               >
                 Següent pas →
               </button>
@@ -534,11 +622,13 @@ function MissionPlayer({ mission, studentId }: MissionPlayerProps) {
 
 export default function MissionRunnerStation() {
   const studentId = useAuthStore((s) => s.studentId);
+  const role = useAuthStore((s) => s.role);
+  const guided = role === 'student_year1';
   const [pack, setPack] = useState<StoredClassroomPack | null>(() => readClassroomPack());
   const [includeSamples, setIncludeSamples] = useState(false);
   const [packErrors, setPackErrors] = useState<string[]>([]);
   const [packMessage, setPackMessage] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<string>(() => contentMissions[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState<string>(() => initialMissionId());
 
   useEffect(() => {
     const unsubscribe = subscribeClassroomPack(() => setPack(readClassroomPack()));
@@ -601,7 +691,7 @@ export default function MissionRunnerStation() {
 
   if (!studentId || !mission) {
     return (
-      <p className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-700">
+      <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
         Identifica’t com a alumne per començar una missió.
       </p>
     );
@@ -611,7 +701,7 @@ export default function MissionRunnerStation() {
     <section className="space-y-4">
       <header className="sim-card-enter rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="text-base font-bold text-slate-900">Missions del torn · MissionRunner</h2>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <p className="mt-1 text-sm leading-relaxed text-slate-600">
           Cinc mecàniques interactives (diàleg, seqüència, classificació, inspecció i comprovació numèrica) sobre privadesa i documentació sanitària. Tot es pot respondre amb clic o teclat.
         </p>
       </header>
@@ -620,7 +710,7 @@ export default function MissionRunnerStation() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">Paquet de l’aula</h3>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-sm text-slate-600">
               Si el teu docent ha compartit un paquet amb missions (.json), carrega’l aquí: no cal cap contrasenya.
             </p>
           </div>
@@ -662,14 +752,14 @@ export default function MissionRunnerStation() {
           </div>
         )}
         {packErrors.length > 0 && (
-          <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-xs text-red-700">
+          <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700">
             {packErrors.map((err) => (
               <p key={err}>{err}</p>
             ))}
           </div>
         )}
         {packMessage && (
-          <p className="mt-2 text-xs text-slate-600" role="status">
+          <p className="mt-2 text-sm text-slate-600" role="status">
             {packMessage}
           </p>
         )}
@@ -695,7 +785,12 @@ export default function MissionRunnerStation() {
         })}
       </div>
 
-      <MissionPlayer key={`${studentId}:${mission.id}`} mission={mission} studentId={studentId} />
+      <MissionPlayer
+        key={`${studentId}:${mission.id}`}
+        mission={mission}
+        studentId={studentId}
+        guided={guided}
+      />
     </section>
   );
 }

@@ -27,6 +27,7 @@ export interface DialogueStep {
   speakerRole: string;
   prompt: string;
   options: readonly DialogueOption[];
+  hintText?: string;
 }
 
 export interface SequenceItem {
@@ -42,6 +43,7 @@ export interface SequenceStep {
   correctOrder: readonly string[];
   redLineOnError?: boolean;
   explanation: string;
+  hintText?: string;
 }
 
 export interface ClassifyBucket {
@@ -63,6 +65,7 @@ export interface ClassifyStep {
   instruction: string;
   buckets: readonly ClassifyBucket[];
   items: readonly ClassifyItem[];
+  hintText?: string;
 }
 
 export interface InspectStatement {
@@ -81,6 +84,7 @@ export interface InspectStep {
   documentText: string;
   statements: readonly InspectStatement[];
   explanation: string;
+  hintText?: string;
 }
 
 export interface NumericCheckStep {
@@ -93,6 +97,7 @@ export interface NumericCheckStep {
   tolerance: number;
   redLineIfOutOfRange?: boolean;
   explanation: string;
+  hintText?: string;
 }
 
 export type MissionStep =
@@ -102,6 +107,13 @@ export type MissionStep =
   | InspectStep
   | NumericCheckStep;
 
+export type CognitiveLevel =
+  | 'recordar'
+  | 'comprendre'
+  | 'aplicar'
+  | 'analitzar'
+  | 'avaluar';
+
 export interface MissionDefinition {
   id: string;
   title: string;
@@ -109,6 +121,16 @@ export interface MissionDefinition {
   tier: MissionTier;
   briefing: string;
   curriculumTags?: string[];
+  /** Objectiu d'aprenentatge visible per a l'alumnat. */
+  learningObjective?: string;
+  /** Nivell cognitiu (taxonomia revisada de Bloom). */
+  cognitiveLevel?: CognitiveLevel;
+  /** Temps estimat de realització en minuts. */
+  estimatedMinutes?: number;
+  /** Llindar d'aprovació (0–100; per defecte 70). */
+  passThresholdPct?: number;
+  /** Passos indispensables: si un no es supera, la missió no s'aprova. */
+  requiredStepIds?: string[];
   steps: readonly MissionStep[];
   references: readonly OfficialReference[];
   provenance: OkfProvenance;
@@ -134,6 +156,10 @@ export interface MissionRunResult {
   scorePct: number;
   passedSteps: number;
   totalSteps: number;
+  /** Llindar d'aprovació aplicat (per defecte 70). */
+  thresholdPct: number;
+  /** Passos indispensables no superats. */
+  requiredFailed: string[];
 }
 
 const EMPTY_RESULT = (feedback: string): MissionStepResult => ({
@@ -220,7 +246,18 @@ export function evaluateMissionStep(step: MissionStep, answer: MissionAnswer): M
   }
 }
 
-/** Avalua la missió sencera: tots els passos intentats, 0 LV i ≥ 70 %. */
+/** Llindar d'aprovació efectiu d'una missió (0–100, per defecte 70). */
+export function missionPassThreshold(mission: MissionDefinition): number {
+  const raw = mission.passThresholdPct;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 70;
+  return Math.min(100, Math.max(0, raw));
+}
+
+/**
+ * Avalua la missió sencera: tots els passos intentats, 0 Línies Vermelles,
+ * `scorePct >= passThresholdPct` (per defecte 70 %) i tots els
+ * `requiredStepIds` superats.
+ */
 export function evaluateMissionRun(
   mission: MissionDefinition,
   stepResults: Readonly<Record<string, MissionStepResult>>
@@ -240,8 +277,13 @@ export function evaluateMissionRun(
   }
   const scorePct = totalSteps === 0 ? 0 : Math.round(scoreSum / totalSteps);
   const allAttempted = attempted === totalSteps;
-  const passed = allAttempted && !redLine && (scorePct >= 70 || passedSteps === totalSteps);
-  return { passed, redLine, scorePct, passedSteps, totalSteps };
+  const thresholdPct = missionPassThreshold(mission);
+  const requiredFailed = (mission.requiredStepIds ?? []).filter(
+    (id) => stepResults[id]?.passed !== true
+  );
+  const passed =
+    allAttempted && !redLine && scorePct >= thresholdPct && requiredFailed.length === 0;
+  return { passed, redLine, scorePct, passedSteps, totalSteps, thresholdPct, requiredFailed };
 }
 
 /** Empremta estable del contingut avaluable (invalida respostes velles). */
@@ -253,6 +295,11 @@ export function missionRevision(mission: MissionDefinition): string {
     tier: mission.tier,
     briefing: mission.briefing,
     curriculumTags: mission.curriculumTags ?? [],
+    learningObjective: mission.learningObjective ?? '',
+    cognitiveLevel: mission.cognitiveLevel ?? '',
+    estimatedMinutes: mission.estimatedMinutes ?? 0,
+    passThresholdPct: mission.passThresholdPct ?? 70,
+    requiredStepIds: mission.requiredStepIds ?? [],
     steps: mission.steps,
     references: mission.references.map((r) => r.id),
   });

@@ -24,7 +24,7 @@ export const simulatorConfig: SimulatorConfig = {
   id: SIMULATOR_ID,
   name: 'Sanitat-SIM Template',
   shortName: 'Sanitat-SIM',
-  version: '2.0.0',
+  version: '2.1.0',
   cycle: 'Cicle formatiu d’exemple de la família sanitària',
   cycleCode: 'SIM-EXEMPLE',
   legalFramework:
@@ -36,6 +36,15 @@ export const simulatorConfig: SimulatorConfig = {
   demoUrl: 'https://sanitat-sim-template.jmonta23.workers.dev',
   okfNodeId: '<CICLE>-SIM-01',
   modules: [
+    {
+      id: 'inici',
+      label: 'Inici del torn',
+      description:
+        'Pantalla d’inici orientadora: què treballaràs en aquest torn, següent pas recomanat i activitats amb el seu objectiu i temps estimat.',
+      route: '/inici',
+      allowedRoles: ['student_year1', 'student_year2'],
+      raTags: [],
+    },
     {
       id: 'demo',
       label: 'Activitat d’exemple',

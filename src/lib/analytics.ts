@@ -73,3 +73,71 @@ export function summarizeAttempts(logs: readonly ActionLog[]): AttemptStats {
     distinctCases: cases.size,
   };
 }
+
+
+export interface DiagnosticRow {
+  studentId: string;
+  moduleId: string;
+  caseId: string;
+  /** Activitat visible (caseId o, si no n'hi ha, moduleId). */
+  activity: string;
+  /** Primera etiqueta curricular de l'activitat ('—' si no n'hi ha). */
+  tag: string;
+  /** 1r intent avaluable (el més antic). */
+  firstPassed: boolean;
+  firstError: boolean;
+  firstRedLine: boolean;
+  /** Darrer intent avaluable (estat final). */
+  finalPassed: boolean;
+  finalRedLine: boolean;
+  retries: number;
+  /** Cert si el 1r intent va fallar i el final es va superar. */
+  rectified: boolean;
+  /** Cert si algun intent avaluable va disparar Línia Vermella. */
+  redLine: boolean;
+}
+
+/**
+ * Diagnòstic per alumne i activitat: evolució «1r intent → final» a partir
+ * NOMÉS dels intents avaluables (`graded_attempt`, sense `system_event`).
+ */
+export function buildDiagnosticRows(logs: readonly ActionLog[]): DiagnosticRow[] {
+  const groups = new Map<string, ActionLog[]>();
+  for (const log of gradableLogs(logs)) {
+    const key = `${log.studentId}|${log.moduleId}|${log.caseId ?? ''}`;
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(log);
+    else groups.set(key, [log]);
+  }
+  const rows: DiagnosticRow[] = [];
+  for (const bucket of groups.values()) {
+    const sorted = [...bucket].sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    const first = sorted[0];
+    const final = sorted[sorted.length - 1];
+    const firstRedLine = first.redLine === true;
+    const firstPassed = first.isError !== true && !firstRedLine;
+    const finalRedLine = final.redLine === true;
+    const finalPassed = final.isError !== true && !finalRedLine;
+    rows.push({
+      studentId: first.studentId,
+      moduleId: first.moduleId,
+      caseId: first.caseId ?? '',
+      activity: first.caseId ?? first.moduleId,
+      tag: first.curriculumTags?.[0] ?? '—',
+      firstPassed,
+      firstError: first.isError === true,
+      firstRedLine,
+      finalPassed,
+      finalRedLine,
+      retries: sorted.filter((l) => l.isRetry === true).length,
+      rectified: !firstPassed && finalPassed,
+      redLine: sorted.some((l) => l.redLine === true),
+    });
+  }
+  return rows.sort(
+    (a, b) =>
+      a.studentId.localeCompare(b.studentId) ||
+      a.moduleId.localeCompare(b.moduleId) ||
+      a.activity.localeCompare(b.activity)
+  );
+}

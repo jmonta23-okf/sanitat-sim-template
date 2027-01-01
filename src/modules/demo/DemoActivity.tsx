@@ -175,7 +175,7 @@ export const DemoActivity: FC = () => {
         <h2 className="text-base font-bold text-slate-800">
           Activitat d’exemple · Possible bretxa de dades
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <p className="mt-1 text-sm leading-relaxed text-slate-600">
           Has detectat un accés no autoritzat a dades de l’alumnat. Ordena els quatre passos del
           protocol d’actuació (RGPD art. 5.1.f i 33; LOPDGDD art. 5). Cada comprovació queda
           registrada com a evidència real amb la seva durada i les etiquetes curriculars del mòdul.
@@ -194,7 +194,7 @@ export const DemoActivity: FC = () => {
                     data-testid={`demo-step-${step.id}`}
                     disabled={busy || evaluation !== null}
                     onClick={() => pickStep(step.id)}
-                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-left text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >
                     <span className="font-semibold">{step.label}</span>
                     <span className="mt-0.5 block text-slate-600">{step.description}</span>
@@ -202,7 +202,7 @@ export const DemoActivity: FC = () => {
                 </li>
               ))}
               {selected.length === BREACH_STEPS.length && (
-                <li className="text-xs text-slate-600">Tots els passos són a l’ordre triat.</li>
+                <li className="text-sm text-slate-600">Tots els passos són a l’ordre triat.</li>
               )}
             </ul>
           </div>
@@ -212,7 +212,7 @@ export const DemoActivity: FC = () => {
               <ListOrdered size={13} aria-hidden="true" /> El teu ordre
             </h3>
             {selected.length === 0 ? (
-              <p className="mt-2 text-xs text-slate-600">
+              <p className="mt-2 text-sm text-slate-600">
                 Tria els passos de l’esquerra en l’ordre correcte.
               </p>
             ) : (
@@ -222,7 +222,7 @@ export const DemoActivity: FC = () => {
                   return (
                     <li
                       key={id}
-                      className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-sm"
                     >
                       <span className="font-semibold text-slate-700">
                         {i + 1}. {step?.label ?? id}
@@ -251,7 +251,7 @@ export const DemoActivity: FC = () => {
             data-testid="demo-check"
             disabled={busy || selected.length !== BREACH_ORDER.length || evaluation !== null}
             onClick={() => void check()}
-            className="flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
             <CheckCircle size={14} aria-hidden="true" /> Comprova l’ordre
           </button>
@@ -260,7 +260,7 @@ export const DemoActivity: FC = () => {
               type="button"
               disabled={busy}
               onClick={resetOrder}
-              className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="flex items-center gap-1.5 rounded-md border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw size={14} aria-hidden="true" /> Torna-ho a provar
             </button>
@@ -269,7 +269,7 @@ export const DemoActivity: FC = () => {
             type="button"
             disabled={busy || !studentId || evaluation?.correct !== true || moduleCompleted}
             onClick={() => void markComplete()}
-            className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
           >
             <PlayCircle size={14} aria-hidden="true" /> Marca el mòdul com a completat
           </button>
@@ -278,7 +278,7 @@ export const DemoActivity: FC = () => {
         {evaluation && (
           <div
             role="status"
-            className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-xs ${
+            className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-sm ${
               evaluation.correct ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
             }`}
           >
@@ -291,7 +291,7 @@ export const DemoActivity: FC = () => {
           </div>
         )}
 
-        <p className="mt-3 flex items-center gap-1 text-xs text-slate-600">
+        <p className="mt-3 flex items-center gap-1 text-sm text-slate-600">
           <RefreshCw size={11} aria-hidden="true" />
           {logs.length} evidències registrades per al codi {studentId || '—'}
           {attemptState && attemptState.attempts > 0 && (

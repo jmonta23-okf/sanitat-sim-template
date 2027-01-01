@@ -13,7 +13,7 @@ miae_version: "2.1"
 # Bundle OKF · Sanitat-SIM Template
 
 Índex descriptiu del bundle de coneixement de la **plantilla** de simuladors sanitaris.
-Versió **v2.0.0** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
+Versió **v2.1.0** · OKF **0.3** (trust/freshness). No és un simulador acabat: és la capa comuna
 (marc curricular configurable LOE/LOGSE, RGPD, exportació zod, panell docent, PWA), un motor
 genèric «Audita la IA» amb 3 casos d’exemple, la **consola de torn WorkstationBar** (rang, XP, ratxa i progrés del torn amb 5 presets de tema) i el **MissionRunner** amb 5 mecàniques i «Informe de Torn».
 
@@ -27,7 +27,7 @@ genèric «Audita la IA» amb 3 casos d’exemple, la **consola de torn Workstat
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Com contribuir (docents i desenvolupament) |
 | [`docs/OKF_NODE_TEMPLATE.md`](docs/OKF_NODE_TEMPLATE.md) | Plantilla de node OKF + matriu de 5 criteris |
 | [`docs/PAQUET_LLM_CASOS.md`](docs/PAQUET_LLM_CASOS.md) | Paquet LLM per generar casos «Audita la IA» en JSON |
-| [`docs/SESSION_LOG.md`](docs/SESSION_LOG.md) | Registre de sessions (fins a v2.0.0) |
+| [`docs/SESSION_LOG.md`](docs/SESSION_LOG.md) | Registre de sessions (fins a v2.1.0) |
 
 ## Decisions d’arquitectura (ADR)
 
@@ -49,6 +49,7 @@ genèric «Audita la IA» amb 3 casos d’exemple, la **consola de torn Workstat
   `pharmacy-emerald`, `emergency-red`, `slate`). **MissionRunner:** 5 mecàniques en JSON
   (`dialogue`, `sequence`, `classify`, `inspect`, `numeric_check`), progrés persistent i
   «Informe de Torn» amb `ReferenceList`, `TrustBadge` i XP coherent.
-- Tests: Vitest 19 fitxers · 221 tests; Playwright E2E 4 tests (`tests/e2e/classroom.spec.ts`);
+- **v2.1.0:** recompte d’intents per missió (`markRedLine`), `Llei 41/2002` + RGPD art. 4.5, llindar d’aprovació i passos indispensables, retroacció formativa amb rectificació immediata (`firstResult`/`rectified`/`firstRedLine`), `StudentHome` (`#/inici`), panell docent en 4 pestanyes accessibles (Seguiment, Biblioteca, Editor Visual no-code, Distribució i privadesa), navegació amb `pushState`/`popstate` i feedback amb `aria-live`.
+- Tests: Vitest 20 fitxers · 235 tests; Playwright E2E 8 tests (`tests/e2e/classroom.spec.ts`);
   verificació de derivat (`npm run verify:derivative`) al CI.
 - **MIAE v2.1:** Desenvolupament Nivell 4 (cocreació humà-IA) · Ús d’alumnat Nivell 0 (sense IA).

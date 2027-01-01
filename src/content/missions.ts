@@ -11,7 +11,10 @@ import type { MissionDefinition } from '../lib/missionEngine';
 import { unverifiedProvenance } from '../lib/okfGovernance';
 import { contentReferences } from './references';
 
-const privacyReferences = contentReferences.filter(
+const mission1References = contentReferences.filter(
+  (ref) => ref.id === 'rgpd' || ref.id === 'lopdgdd' || ref.id === 'llei-41-2002'
+);
+const mission2References = contentReferences.filter(
   (ref) => ref.id === 'rgpd' || ref.id === 'lopdgdd'
 );
 
@@ -24,12 +27,20 @@ export const contentMissions: readonly MissionDefinition[] = [
     briefing:
       'És el torn de matí a l’arxiu clínic. Una trucada demana informació d’un pacient sense verificar la identitat i, després, detectes una possible bretxa de dades en una nota clínica.',
     curriculumTags: ['RA1', 'RA2'],
+    learningObjective:
+      'Decidir com protegir la informació clínica davant una petició telefònica i ordenar l’actuació davant una possible bretxa de dades.',
+    cognitiveLevel: 'aplicar',
+    estimatedMinutes: 12,
+    passThresholdPct: 70,
+    requiredStepIds: ['trucada-identitat'],
     steps: [
       {
         id: 'trucada-identitat',
         kind: 'dialogue',
         speaker: 'Persona que truca',
         speakerRole: 'Familiar d’un pacient',
+        hintText:
+          'Abans de dir res, pregunta’t: he verificat la identitat pels mitjans establerts pel centre i estic fent servir el canal oficial?',
         prompt:
           '«Hola, soc la germana del senyor Pere. Li han fet una analítica? Em podria dir el resultat i el número d’història, si us plau?» Què has de fer?',
         options: [
@@ -61,6 +72,8 @@ export const contentMissions: readonly MissionDefinition[] = [
         id: 'passos-bretxa',
         kind: 'sequence',
         instruction: 'Ordena els passos d’actuació davant una possible bretxa de dades personals.',
+        hintText:
+          'Primer atura el mal (contenció), després deixa constància (registre), avisa qui ha de saber-ho (notificació) i tanca (documentació).',
         items: [
           { id: 'notify', label: 'Notificar direcció i el DPD del centre' },
           { id: 'document', label: 'Documentar mesures i tancar l’incident' },
@@ -76,6 +89,8 @@ export const contentMissions: readonly MissionDefinition[] = [
         id: 'nota-clinica',
         kind: 'inspect',
         instruction: 'Revisa la nota clínica i marca l’afirmació falsa o perillosa.',
+        hintText:
+          'Fixa’t sobretot en les afirmacions sobre la durada del deure de confidencialitat.',
         documentTitle: 'Nota d’incidència · Custòdia de dades',
         documentText:
           '«Davant la petició telefònica d’informació clínica, no s’ha facilitat cap dada fins a verificar la identitat. El deure de confidencialitat es manté fins i tot quan acaba la relació laboral amb el centre i cal respectar la minimització de dades.»',
@@ -111,8 +126,8 @@ export const contentMissions: readonly MissionDefinition[] = [
           'La nota conté una afirmació falsa sobre la durada del deure de confidencialitat: es manté més enllà de la relació laboral (LOPDGDD art. 5.3). La resta de principis són certs (RGPD art. 5 i 6).',
       },
     ],
-    references: privacyReferences,
-    provenance: unverifiedProvenance(privacyReferences),
+    references: mission1References,
+    provenance: unverifiedProvenance(mission1References),
   },
   {
     id: 'missio-registres-pseudonimitzats',
@@ -120,13 +135,21 @@ export const contentMissions: readonly MissionDefinition[] = [
     unit: 'Unitat 1',
     tier: 'silver',
     briefing:
-      'Treballes en el control de qualitat d’un registre de pràctiques. Has de classificar codis d’alumnat i comprovar el percentatge de registres correctament pseudonimitzats abans de lliurar l’informe.',
+      'Treballes en el control de qualitat d’un registre de pràctiques. Has de classificar codis d’alumnat i comprovar el percentatge de registres correctament pseudonimitzats abans de lliurar l’informe. Recorda que un codi d’aula substitueix els identificadors directes, però la pseudonimització exigeix mantenir la taula de correspondència separada i protegida (RGPD art. 4.5).',
     curriculumTags: ['RA1', 'RA2'],
+    learningObjective:
+      'Reconèixer què és (i què no és) la pseudonimització segons el RGPD art. 4.5 i comprovar el percentatge de registres correctament pseudonimitzats.',
+    cognitiveLevel: 'comprendre',
+    estimatedMinutes: 8,
+    passThresholdPct: 70,
+    requiredStepIds: ['classifica-codis'],
     steps: [
       {
         id: 'classifica-codis',
         kind: 'classify',
         instruction: 'Classifica cada exemple segons si és un codi pseudonimitzat vàlid o una dada identificativa prohibida.',
+        hintText:
+          'Un codi d’aula (A01, HBD01) substitueix identificadors directes; un DNI o un nom amb punt són dades identificatives directes.',
         buckets: [
           { id: 'codi-valid', label: 'Codi pseudonimitzat vàlid' },
           { id: 'dada-prohibida', label: 'Dada identificativa prohibida' },
@@ -136,13 +159,15 @@ export const contentMissions: readonly MissionDefinition[] = [
             id: 'item-a01',
             label: 'A01',
             correctBucketId: 'codi-valid',
-            explanation: 'A01 és un codi curt alfanumèric amb xifra, vàlid per pseudonimitzar.',
+            explanation:
+              'A01 és un codi d’aula que substitueix els identificadors directes. La pseudonimització exigeix mantenir la taula de correspondència separada i protegida amb mesures tècniques i organitzatives (RGPD art. 4.5); les dades pseudonimitzades continuen sent dades personals.',
           },
           {
             id: 'item-hbd01',
             label: 'HBD01',
             correctBucketId: 'codi-valid',
-            explanation: 'HBD01 compleix el format de codi/àlies d’aula.',
+            explanation:
+              'HBD01 compleix el format de codi/àlies d’aula i substitueix els identificadors directes, però cal custodiar apart la taula de correspondència (protegida amb mesures tècniques i organitzatives): és el que estableix la pseudonimització de l’art. 4.5 del RGPD.',
           },
           {
             id: 'item-dni',
@@ -170,11 +195,12 @@ export const contentMissions: readonly MissionDefinition[] = [
         expectedValue: 80,
         tolerance: 0.5,
         redLineIfOutOfRange: false,
+        hintText: 'Divideix 12 entre 15 i multiplica per 100.',
         explanation:
-          '12 / 15 = 0,8 = 80 %. Els registres amb codi/àlies vàlid es consideren pseudonimitzats; la resta cal corregir-los abans de lliurar l’informe.',
+          '12 / 15 = 0,8 = 80 %. Els registres amb codi/àlies vàlid es consideren pseudonimitzats si la taula de correspondència es custodia separada i protegida (RGPD art. 4.5); la resta cal corregir-los abans de lliurar l’informe. Les dades pseudonimitzades continuen sent dades personals.',
       },
     ],
-    references: privacyReferences,
-    provenance: unverifiedProvenance(privacyReferences),
+    references: mission2References,
+    provenance: unverifiedProvenance(mission2References),
   },
 ];

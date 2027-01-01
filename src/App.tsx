@@ -19,6 +19,7 @@ import { ReferenceList } from './components/shared/ReferenceList';
 import StudentDebrief from './components/shared/StudentDebrief';
 import AuditAiStation from './components/shared/AuditAiStation';
 import MissionRunnerStation from './components/shared/MissionRunnerStation';
+import StudentHome from './components/shared/StudentHome';
 import { LicenseFooter } from './components/shared/LicenseFooter';
 import { WorkstationBar } from './components/shared/WorkstationBar';
 import { LOGS_UPDATED_EVENT } from './lib/actionLogger';
@@ -40,6 +41,7 @@ const ROLE_LABEL: Record<string, string> = {
 
 /** Vistes disponibles per `id` de mòdul (les rutes i la navegació surten de `modules[]`). */
 const MODULE_VIEWS: Record<string, FC> = {
+  inici: StudentHome,
   demo: DemoActivity,
   'audit-ai': AuditAiStation,
   missions: MissionRunnerStation,
@@ -48,6 +50,7 @@ const MODULE_VIEWS: Record<string, FC> = {
 };
 
 const MODULE_ICONS: Record<string, ReactNode> = {
+  inici: <BookOpen size={14} aria-hidden="true" />,
   demo: <FlaskConical size={14} aria-hidden="true" />,
   'audit-ai': <ScanSearch size={14} aria-hidden="true" />,
   missions: <ClipboardList size={14} aria-hidden="true" />,
@@ -55,9 +58,15 @@ const MODULE_ICONS: Record<string, ReactNode> = {
   teacher: <ClipboardList size={14} aria-hidden="true" />,
 };
 
-function initialModuleId(role: string): string {
+function routeFromHash(): string {
   const hash = typeof window !== 'undefined' ? window.location.hash.replace(/^#/, '') : '';
-  const byRoute = simulatorConfig.modules.find((m) => m.route === hash);
+  // La ruta pot portar paràmetres (p. ex. `#/missions?missio=...`).
+  return hash.split('?')[0] ?? '';
+}
+
+function initialModuleId(role: string): string {
+  const route = routeFromHash();
+  const byRoute = simulatorConfig.modules.find((m) => m.route === route);
   if (byRoute && byRoute.allowedRoles.includes(role as never)) return byRoute.id;
   return simulatorConfig.modules.find((m) => m.allowedRoles.includes(role as never))?.id ?? '';
 }
@@ -117,17 +126,36 @@ export default function App() {
   useEffect(() => {
     if (!activeModule) return;
     document.title = `${activeModule.label} · ${simulatorConfig.name}`;
-    if (typeof window !== 'undefined' && window.location.hash !== `#${activeModule.route}`) {
+    if (typeof window !== 'undefined' && routeFromHash() !== activeModule.route) {
       window.history.replaceState(null, '', `#${activeModule.route}`);
     }
   }, [activeModule]);
 
+  // Botons Enrere / Endavant del navegador (i enllaços amb hash).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromLocation = () => {
+      const moduleId = initialModuleId(role);
+      if (moduleId) setView(moduleId);
+    };
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
+  }, [role]);
+
   const goTo = (moduleId: string) => {
-    setView(moduleId);
     const target = simulatorConfig.modules.find((m) => m.id === moduleId);
     if (target && typeof window !== 'undefined') {
-      window.history.replaceState(null, '', `#${target.route}`);
+      const nextHash = `#${target.route}`;
+      if (window.location.hash !== nextHash) {
+        // pushState: cada canvi de mòdul crea una entrada d'història real.
+        window.history.pushState({ moduleId }, '', nextHash);
+      }
     }
+    setView(moduleId);
   };
 
   const navButton = (moduleId: string, label: string, icon: ReactNode) => {

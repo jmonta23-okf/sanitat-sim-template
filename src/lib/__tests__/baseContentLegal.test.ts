@@ -111,4 +111,25 @@ describe.skipIf(!isBase)('missions d’exemple base (MissionRunner)', () => {
     const m1 = contentMissions.find((m) => m.tier === 'bronze');
     expect(m1?.steps.map((s) => s.kind)).toEqual(['dialogue', 'sequence', 'inspect']);
   });
+
+  it('la Llei 41/2002 està vinculada a la Missió 1 amb la URL oficial del BOE', () => {
+    const llei = contentReferences.find((r) => r.id === 'llei-41-2002');
+    expect(llei).toBeDefined();
+    expect(llei?.url).toBe('https://www.boe.es/buscar/act.php?id=BOE-A-2002-22188');
+    expect(llei?.title.startsWith('Ley 41/2002, de 14 de noviembre')).toBe(true);
+    const m1 = contentMissions.find((m) => m.tier === 'bronze');
+    expect(m1?.references.map((r) => r.id)).toContain('llei-41-2002');
+  });
+
+  it('la Missió 2 explica la pseudonimització segons el RGPD art. 4.5 i la taula de correspondència', () => {
+    const rgpd = contentReferences.find((r) => r.id === 'rgpd');
+    expect(rgpd?.note).toContain('4.5');
+    const m2 = contentMissions.find((m) => m.tier === 'silver');
+    expect(m2).toBeDefined();
+    const text = JSON.stringify(m2);
+    expect(text).toContain('4.5');
+    expect(text).toContain('taula de correspondència');
+    expect(text).toContain('continuen sent dades personals');
+    expect(m2?.references.map((r) => r.id)).toContain('rgpd');
+  });
 });

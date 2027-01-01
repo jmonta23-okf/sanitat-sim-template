@@ -60,7 +60,7 @@ const CustomStatementSchema = z.object({
   explanation: z.string().min(10).max(600),
 });
 
-const CustomAiAuditInputSchema = z
+export const CustomAiAuditInputSchema = z
   .object({
     kind: z.literal('ai-audit'),
     id: z.string().min(3).max(60).regex(/^[a-z0-9-]+$/),
@@ -364,6 +364,11 @@ export interface ClassroomPackMission {
   tier: 'bronze' | 'silver' | 'gold';
   briefing: string;
   curriculumTags?: string[];
+  learningObjective?: string;
+  cognitiveLevel?: 'recordar' | 'comprendre' | 'aplicar' | 'analitzar' | 'avaluar';
+  estimatedMinutes?: number;
+  passThresholdPct?: number;
+  requiredStepIds?: string[];
   steps: MissionStep[];
   referenceIds?: string[];
   sources?: { label: string; organism: string; citation: string; url?: string }[];
@@ -474,6 +479,13 @@ export function buildClassroomPack(
               tier: m.tier,
               briefing: m.briefing,
               ...(m.curriculumTags ? { curriculumTags: [...m.curriculumTags] } : {}),
+              ...(m.learningObjective ? { learningObjective: m.learningObjective } : {}),
+              ...(m.cognitiveLevel ? { cognitiveLevel: m.cognitiveLevel } : {}),
+              ...(m.estimatedMinutes ? { estimatedMinutes: m.estimatedMinutes } : {}),
+              ...(m.passThresholdPct !== undefined ? { passThresholdPct: m.passThresholdPct } : {}),
+              ...(m.requiredStepIds && m.requiredStepIds.length > 0
+                ? { requiredStepIds: [...m.requiredStepIds] }
+                : {}),
               steps: [...m.steps],
               ...(configRefs.length > 0 ? { referenceIds: configRefs.map((r) => r.id) } : {}),
               ...(ownSources.length > 0 ? { sources: ownSources } : {}),
@@ -780,6 +792,8 @@ const DialogueOptionSchema = z.object({
   feedback: z.string().min(5).max(600),
 });
 
+const HintTextSchema = z.string().min(2).max(400).optional();
+
 const DialogueStepSchema = z.object({
   id: z.string().min(2).max(80),
   kind: z.literal('dialogue'),
@@ -787,6 +801,7 @@ const DialogueStepSchema = z.object({
   speakerRole: z.string().min(2).max(120),
   prompt: z.string().min(5).max(900),
   options: z.array(DialogueOptionSchema).min(2).max(6),
+  hintText: HintTextSchema,
 });
 
 const SequenceStepSchema = z.object({
@@ -797,6 +812,7 @@ const SequenceStepSchema = z.object({
   correctOrder: z.array(z.string().min(1).max(80)).min(2).max(10),
   redLineOnError: z.boolean().optional(),
   explanation: z.string().min(10).max(900),
+  hintText: HintTextSchema,
 });
 
 const ClassifyStepSchema = z.object({
@@ -813,6 +829,7 @@ const ClassifyStepSchema = z.object({
       explanation: z.string().min(5).max(600),
     })
   ).min(2).max(12),
+  hintText: HintTextSchema,
 });
 
 const InspectStepSchema = z.object({
@@ -831,6 +848,7 @@ const InspectStepSchema = z.object({
     })
   ).min(2).max(6),
   explanation: z.string().min(10).max(900),
+  hintText: HintTextSchema,
 });
 
 const NumericCheckStepSchema = z.object({
@@ -843,6 +861,7 @@ const NumericCheckStepSchema = z.object({
   tolerance: z.number().nonnegative(),
   redLineIfOutOfRange: z.boolean().optional(),
   explanation: z.string().min(10).max(900),
+  hintText: HintTextSchema,
 });
 
 export const MissionStepSchema = z.discriminatedUnion('kind', [
@@ -862,13 +881,24 @@ export const CustomMissionInputSchema = z
     tier: z.enum(['bronze', 'silver', 'gold']),
     briefing: z.string().min(20).max(900),
     curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+    learningObjective: z.string().min(5).max(300).optional(),
+    cognitiveLevel: z
+      .enum(['recordar', 'comprendre', 'aplicar', 'analitzar', 'avaluar'])
+      .optional(),
+    estimatedMinutes: z.number().int().min(1).max(240).optional(),
+    passThresholdPct: z.number().min(0).max(100).optional(),
+    requiredStepIds: z.array(z.string().min(1).max(80)).max(12).optional(),
     steps: z.array(MissionStepSchema).min(1).max(12),
     referenceIds: ReferenceIdsSchema.optional(),
     sources: z.array(CustomSourceSchema).min(1).max(6).optional(),
   })
   .refine((m) => (m.referenceIds?.length ?? 0) + (m.sources?.length ?? 0) >= 1, {
     message: 'Cal almenys una referència (`referenceIds`) o una font pròpia (`sources`).',
-  });
+  })
+  .refine(
+    (m) => (m.requiredStepIds ?? []).every((id) => m.steps.some((step) => step.id === id)),
+    { message: 'Cada pas indispensable ha de correspondre a un `id` de pas existent.' }
+  );
 
 function buildMission(
   input: z.infer<typeof CustomMissionInputSchema>,
@@ -883,6 +913,13 @@ function buildMission(
     tier: input.tier,
     briefing: input.briefing,
     ...(input.curriculumTags ? { curriculumTags: [...input.curriculumTags] } : {}),
+    ...(input.learningObjective ? { learningObjective: input.learningObjective } : {}),
+    ...(input.cognitiveLevel ? { cognitiveLevel: input.cognitiveLevel } : {}),
+    ...(input.estimatedMinutes ? { estimatedMinutes: input.estimatedMinutes } : {}),
+    ...(input.passThresholdPct !== undefined ? { passThresholdPct: input.passThresholdPct } : {}),
+    ...(input.requiredStepIds && input.requiredStepIds.length > 0
+      ? { requiredStepIds: [...input.requiredStepIds] }
+      : {}),
     steps: input.steps as MissionStep[],
     references: [...references],
     provenance: review
@@ -903,6 +940,13 @@ export const StoredMissionSchema = z.object({
   tier: z.enum(['bronze', 'silver', 'gold']),
   briefing: z.string().min(10).max(900),
   curriculumTags: z.array(z.string().min(1).max(40)).max(8).optional(),
+  learningObjective: z.string().min(5).max(300).optional(),
+  cognitiveLevel: z
+    .enum(['recordar', 'comprendre', 'aplicar', 'analitzar', 'avaluar'])
+    .optional(),
+  estimatedMinutes: z.number().int().min(1).max(240).optional(),
+  passThresholdPct: z.number().min(0).max(100).optional(),
+  requiredStepIds: z.array(z.string().min(1).max(80)).max(12).optional(),
   steps: z.array(MissionStepSchema).min(1).max(12),
   references: z.array(StoredReferenceSchema),
   provenance: StoredProvenanceSchema,
@@ -919,6 +963,13 @@ export function toMissionDefinition(
     tier: data.tier,
     briefing: data.briefing,
     ...(data.curriculumTags ? { curriculumTags: [...data.curriculumTags] } : {}),
+    ...(data.learningObjective ? { learningObjective: data.learningObjective } : {}),
+    ...(data.cognitiveLevel ? { cognitiveLevel: data.cognitiveLevel } : {}),
+    ...(data.estimatedMinutes ? { estimatedMinutes: data.estimatedMinutes } : {}),
+    ...(data.passThresholdPct !== undefined ? { passThresholdPct: data.passThresholdPct } : {}),
+    ...(data.requiredStepIds && data.requiredStepIds.length > 0
+      ? { requiredStepIds: [...data.requiredStepIds] }
+      : {}),
     steps: data.steps as MissionStep[],
     references: data.references.map((r) => ({
       id: r.id,
@@ -942,4 +993,108 @@ export function toMissionDefinition(
       })),
     },
   };
+}
+
+
+// ─── Editor Visual no-code: helpers de conversió i validació ─────────────────
+
+export interface VisualSourceInput {
+  label: string;
+  organism: string;
+  citation: string;
+  url?: string;
+}
+
+function splitReferences(references: readonly OfficialReference[]): {
+  referenceIds: string[];
+  sources: VisualSourceInput[];
+} {
+  const referenceIds = references.filter((r) => !r.id.startsWith('own-')).map((r) => r.id);
+  const sources = references
+    .filter((r) => r.id.startsWith('own-'))
+    .map((r) => ({
+      label: r.title,
+      organism: r.publisher,
+      citation: r.note ?? r.title,
+      ...(r.url ? { url: r.url } : {}),
+    }));
+  return { referenceIds, sources };
+}
+
+/**
+ * Converteix una missió ja construïda (per exemple, una de personalitzada que
+ * el docent vol editar) en l'entrada de `CustomMissionInputSchema`, sense JSON
+ * manual. És el pont entre la Biblioteca i l'Editor Visual.
+ */
+export function missionDefinitionToInput(mission: MissionDefinition): Record<string, unknown> {
+  const { referenceIds, sources } = splitReferences(mission.references);
+  return {
+    kind: 'mission',
+    id: mission.id,
+    title: mission.title,
+    unit: mission.unit,
+    tier: mission.tier,
+    briefing: mission.briefing,
+    ...(mission.curriculumTags ? { curriculumTags: [...mission.curriculumTags] } : {}),
+    ...(mission.learningObjective ? { learningObjective: mission.learningObjective } : {}),
+    ...(mission.cognitiveLevel ? { cognitiveLevel: mission.cognitiveLevel } : {}),
+    ...(mission.estimatedMinutes ? { estimatedMinutes: mission.estimatedMinutes } : {}),
+    ...(mission.passThresholdPct !== undefined ? { passThresholdPct: mission.passThresholdPct } : {}),
+    ...(mission.requiredStepIds && mission.requiredStepIds.length > 0
+      ? { requiredStepIds: [...mission.requiredStepIds] }
+      : {}),
+    steps: mission.steps.map((step) => ({ ...step })),
+    ...(referenceIds.length > 0 ? { referenceIds } : {}),
+    ...(sources.length > 0 ? { sources } : {}),
+  };
+}
+
+/** Converteix un cas «Audita la IA» construït en l'entrada `CustomAiAuditInputSchema`. */
+export function aiAuditCaseToInput(aiCase: AiAuditCase): Record<string, unknown> {
+  const { referenceIds, sources } = splitReferences(aiCase.references);
+  return {
+    kind: 'ai-audit',
+    id: aiCase.id,
+    title: aiCase.title,
+    unit: aiCase.unit,
+    scenario: aiCase.scenario,
+    category: aiCase.category,
+    statements: aiCase.statements.map((st) => ({
+      text: st.text,
+      isFalse: st.isFalse,
+      ...(st.critical ? { critical: true } : {}),
+      explanation: st.explanation,
+    })),
+    explanation: aiCase.explanation,
+    ...(referenceIds.length > 0 ? { referenceIds } : {}),
+    ...(sources.length > 0 ? { sources } : {}),
+  };
+}
+
+/**
+ * Valida l'esborrany d'una Missió creat a l'Editor Visual amb zod i el
+ * converteix en `MissionDefinition` amb procedència `unverified` (pendent de
+ * revisió docent). No escriu res: el consumidor decideix desar-lo.
+ */
+export function validateVisualMissionInput(
+  input: unknown,
+  todayIso: string
+): CustomCasesParseResult {
+  const parsed = CustomMissionInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, errors: parsed.error.issues.map(issueToText) };
+  }
+  return parseCustomCasesJson(JSON.stringify({ missions: [input] }), todayIso);
+}
+
+/** Valida l'esborrany d'un Cas «Audita la IA» de l'Editor Visual amb zod. */
+export function validateVisualAiAuditInput(
+  input: unknown,
+  todayIso: string
+): CustomCasesParseResult {
+  const parsed = CustomAiAuditInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, errors: parsed.error.issues.map(issueToText) };
+  }
+  return parseCustomCasesJson(JSON.stringify({ cases: [input] }), todayIso);
 }

@@ -425,19 +425,19 @@ export default function AuditAiStation() {
             ? 'Audita la IA · casos del paquet de l’aula'
             : 'Audita la IA · 3 casos d’exemple'}
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        <p className="mt-1 text-sm leading-relaxed text-slate-600">
           Una «IA de propòsit general» dona respostes ben redactades i plausibles. Marca les
           afirmacions que creus <strong>falses o perilloses</strong>, tria la categoria d’error i
           corregeix. Deixar passar un error crític és una <strong>Línia Vermella</strong>. Els casos
           d’aquesta vista són d’exemple: substitueix-los pels del teu cicle.
         </p>
-        <p className="mt-2 flex items-start gap-1.5 rounded-md bg-blue-50 p-2 text-xs leading-relaxed text-blue-900">
+        <p className="mt-2 flex items-start gap-1.5 rounded-md bg-blue-50 p-2 text-sm leading-relaxed text-blue-900">
           <Info size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
           <span>
             Cap IA s’executa en temps real: són exemples estàtics per entrenar el pensament crític.
           </span>
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">
             Cas {safeIndex + 1} / {cases.length}
           </span>
@@ -460,13 +460,13 @@ export default function AuditAiStation() {
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Paquet de l’aula
             </h3>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-0.5 text-sm text-slate-600">
               Si el teu docent ha compartit un fitxer de casos amb tu (.json), carrega’l aquí: no cal cap
               contrasenya. Els casos s’afegeixen a la llista d’activitats.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <label className="flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50">
+            <label className="flex cursor-pointer items-center gap-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
               <Upload size={12} aria-hidden="true" />
               Carregar paquet de l’aula (.json)
               <input
@@ -480,7 +480,7 @@ export default function AuditAiStation() {
               <button
                 type="button"
                 onClick={removePack}
-                className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
+                className="flex items-center gap-1 rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-sm font-bold text-red-700 hover:bg-red-100"
               >
                 <Trash2 size={12} aria-hidden="true" /> Neteja el paquet carregat
               </button>
@@ -489,7 +489,7 @@ export default function AuditAiStation() {
         </div>
         {pack && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <p className="text-xs font-semibold text-slate-600" role="status">
+            <p className="text-sm font-semibold text-slate-600" role="status">
               Paquet actiu: {pack.title} · {pack.cases.length} casos
               {pack.cycleLabel ? ` · ${pack.cycleLabel}` : ''}
             </p>
@@ -503,7 +503,7 @@ export default function AuditAiStation() {
                 restart();
                 saveProgress({ ...progress, index: 0 });
               }}
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-sm font-bold text-slate-700 hover:bg-slate-50"
             >
               {includeSamples
                 ? 'Veure només els casos del paquet'
@@ -512,7 +512,7 @@ export default function AuditAiStation() {
           </div>
         )}
         {packErrors.length > 0 && (
-          <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-xs text-red-700">
+          <div role="alert" className="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700">
             <p className="font-bold">Paquet no vàlid:</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {packErrors.map((err) => (
@@ -522,7 +522,7 @@ export default function AuditAiStation() {
           </div>
         )}
         {packMessage && (
-          <p className="mt-2 text-xs leading-relaxed text-slate-600" role="status">
+          <p className="mt-2 text-sm leading-relaxed text-slate-600" role="status">
             {packMessage}
           </p>
         )}
@@ -545,7 +545,7 @@ export default function AuditAiStation() {
       {activeRedLine && !casePassed && (
         <div
           role="alert"
-          className="sim-alert-once flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900"
+          className="sim-alert-once flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
         >
           <ShieldAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div className="space-y-1">
@@ -564,7 +564,7 @@ export default function AuditAiStation() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="text-sm font-bold text-slate-800">{current.title}</h3>
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-sm font-semibold text-slate-500">
               {current.unit} · {simulatorConfig.shortName}
             </p>
           </div>
@@ -578,12 +578,12 @@ export default function AuditAiStation() {
           </div>
         </div>
         {draft.submitted && draft.category !== null && res?.passed && casePassed && (
-          <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+          <p className="mt-2 flex items-center gap-1 text-sm font-semibold text-emerald-700">
             <CheckCircle size={13} aria-hidden="true" /> Cas superat
           </p>
         )}
 
-        <blockquote className="mt-3 rounded-lg border-l-4 border-slate-300 bg-slate-50 p-3 text-xs italic text-slate-700">
+        <blockquote className="mt-3 rounded-lg border-l-4 border-slate-300 bg-slate-50 p-3 text-sm italic text-slate-700">
           {current.scenario}
         </blockquote>
 
@@ -600,7 +600,7 @@ export default function AuditAiStation() {
                 disabled={showResult || failed}
                 aria-pressed={selected}
                 onClick={() => toggleStatement(statement.id)}
-                className={`block w-full rounded-lg border p-3 text-left text-xs transition-colors disabled:opacity-90 ${
+                className={`block w-full rounded-lg border p-3 text-left text-sm transition-colors disabled:opacity-90 ${
                   showResult && statement.isFalse
                     ? selected
                       ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
@@ -615,7 +615,7 @@ export default function AuditAiStation() {
                 <span className="flex items-start gap-2">
                   <span
                     aria-hidden="true"
-                    className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-xs font-bold ${
+                    className={`mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border text-sm font-bold ${
                       selected ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-400 bg-white'
                     }`}
                   >
@@ -624,7 +624,7 @@ export default function AuditAiStation() {
                   <span>
                     {statement.text}
                     {showResult && statement.isFalse && (
-                      <span className="mt-1 block text-xs font-semibold">
+                      <span className="mt-1 block text-sm font-semibold">
                         {missedCritical
                           ? '🚨 Error crític no detectat: '
                           : selected
@@ -634,7 +634,7 @@ export default function AuditAiStation() {
                       </span>
                     )}
                     {showResult && !statement.isFalse && selected && (
-                      <span className="mt-1 block text-xs font-semibold">
+                      <span className="mt-1 block text-sm font-semibold">
                         ✗ Fals positiu: aquesta afirmació és certa. {statement.explanation}
                       </span>
                     )}
@@ -646,7 +646,7 @@ export default function AuditAiStation() {
         </div>
 
         <div className="mt-4">
-          <p className="text-xs font-semibold text-slate-700">Categoria de l’error principal</p>
+          <p className="text-sm font-semibold text-slate-700">Categoria de l’error principal</p>
           <div className="mt-1 flex flex-wrap gap-1" role="group" aria-label="Categoria de l’error">
             {AI_ERROR_CATEGORIES.map((cat) => {
               const active = category === cat.id;
@@ -660,7 +660,7 @@ export default function AuditAiStation() {
                     playClinicalSound('click');
                     updateDraft({ category: cat.id as AiErrorCategory });
                   }}
-                  className={`rounded-md border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-70 ${
+                  className={`rounded-md border px-2.5 py-1 text-sm font-bold transition-colors disabled:opacity-70 ${
                     active
                       ? 'border-blue-600 bg-blue-600 text-white'
                       : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
@@ -678,14 +678,14 @@ export default function AuditAiStation() {
             type="button"
             disabled={category === null || res !== null || failed}
             onClick={() => void check()}
-            className="rounded-md bg-blue-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800 disabled:opacity-50"
+            className="rounded-md bg-blue-700 px-3 py-1.5 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-50"
           >
             Corregeix la resposta
           </button>
           {res && (
             <>
               <span
-                className={`text-xs font-semibold ${casePassed ? 'text-emerald-700' : 'text-red-700'}`}
+                className={`text-sm font-semibold ${casePassed ? 'text-emerald-700' : 'text-red-700'}`}
               >
                 Puntuació {res.score} % · {casePassed ? 'cas superat' : 'cas no superat'}
               </span>
@@ -693,7 +693,7 @@ export default function AuditAiStation() {
                 <button
                   type="button"
                   onClick={retryCase}
-                  className="text-xs font-bold text-slate-600 underline"
+                  className="text-sm font-bold text-slate-600 underline"
                 >
                   Torna-ho a provar
                 </button>
@@ -705,7 +705,7 @@ export default function AuditAiStation() {
         {failed && (
           <div
             role="alert"
-            className={`mt-3 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-800 ${
+            className={`mt-3 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800 ${
               res?.redLine ? 'sim-alert-once' : ''
             }`}
           >
@@ -734,7 +734,7 @@ export default function AuditAiStation() {
 
         {res && (
           <div
-            className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-xs ${
+            className={`mt-3 flex items-start gap-2 rounded-lg p-3 text-sm ${
               casePassed ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
             }`}
           >
@@ -753,7 +753,7 @@ export default function AuditAiStation() {
               </p>
               <p className="leading-relaxed">{current.explanation}</p>
               {!res.categoryCorrect && (
-                <p className="flex items-center gap-1.5 text-xs">
+                <p className="flex items-center gap-1.5 text-sm">
                   <XCircle size={12} aria-hidden="true" /> La categoria triada no coincideix amb la
                   de l’error principal del cas.
                 </p>
@@ -774,7 +774,7 @@ export default function AuditAiStation() {
             <button
               type="button"
               onClick={prev}
-              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
             >
               ← Cas anterior
             </button>
@@ -783,7 +783,7 @@ export default function AuditAiStation() {
             <button
               type="button"
               onClick={next}
-              className="rounded-md bg-slate-800 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-900"
+              className="rounded-md bg-slate-800 px-3 py-1.5 text-sm font-bold text-white hover:bg-slate-900"
             >
               Següent cas →
             </button>

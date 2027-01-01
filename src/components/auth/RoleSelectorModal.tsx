@@ -165,8 +165,10 @@ export default function RoleSelectorModal() {
               </div>
               <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
                 <strong>No escriguis el teu nom i cognoms ni el DNI.</strong> Fes servir el codi o
-                àlies que t’hagi assignat el docent (p. ex. A01, A02…). Així les dades de l’aula
-                queden pseudonimitzades.
+                àlies que t’hagi assignat el docent (p. ex. A01, A02…): el codi substitueix els
+                identificadors directes. Segons el RGPD (art. 4.5), la pseudonimització exigeix
+                mantenir la taula de correspondència separada i protegida amb mesures tècniques i
+                organitzatives; a més, les dades pseudonimitzades continuen sent dades personals.
               </p>
             </div>
           )}

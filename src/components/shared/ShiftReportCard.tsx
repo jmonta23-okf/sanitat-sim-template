@@ -12,6 +12,7 @@ import type {
   MissionStep,
   MissionStepResult,
 } from '../../lib/missionEngine';
+import type { MissionStepRecord } from '../../lib/missionProgress';
 import { ReferenceList } from './ReferenceList';
 import { TrustBadge } from './TrustBadge';
 
@@ -19,6 +20,10 @@ export interface ShiftReportCardProps {
   mission: MissionDefinition;
   run: MissionRunResult;
   stepResults: Readonly<Record<string, MissionStepResult>>;
+  /** Per pas: 1r intent immutable, resultat/rectificació i `rectified`. */
+  stepRecords?: Readonly<Record<string, MissionStepRecord>>;
+  /** Cert si el primer intent d'algun pas va ser Línia Vermella. */
+  firstRedLine?: boolean;
   durationMs: number;
   isRetry: boolean;
   todayIso: string;
@@ -39,10 +44,18 @@ function xpEarned(run: MissionRunResult, isRetry: boolean): number {
   return 10;
 }
 
+function outcomeLabel(r: MissionStepResult): string {
+  if (r.redLine) return 'Línia Vermella';
+  if (r.passed) return `superat (${r.scorePct} %)`;
+  return `no superat (${r.scorePct} %)`;
+}
+
 export function ShiftReportCard({
   mission,
   run,
   stepResults,
+  stepRecords,
+  firstRedLine = false,
   durationMs,
   isRetry,
   todayIso,
@@ -77,7 +90,7 @@ export function ShiftReportCard({
 
       <div
         role="status"
-        className={`flex items-start gap-2 rounded-lg p-3 text-xs ${
+        className={`flex items-start gap-2 rounded-lg p-3 text-sm ${
           run.redLine
             ? 'bg-red-50 text-red-900'
             : run.passed
@@ -97,6 +110,11 @@ export function ShiftReportCard({
           <p className="mt-0.5">
             Puntuació {run.scorePct} % · {run.passedSteps}/{run.totalSteps} passos superats
           </p>
+          {firstRedLine && (
+            <p className="mt-1 font-semibold">
+              Incident crític al 1r intent: la Línia Vermella queda registrada encara que després s’hagi rectificat.
+            </p>
+          )}
         </div>
       </div>
 
@@ -124,10 +142,11 @@ export function ShiftReportCard({
         <ol className="mt-2 space-y-2">
           {mission.steps.map((step, index) => {
             const r = stepResults[step.id];
+            const record = stepRecords?.[step.id];
             return (
               <li
                 key={step.id}
-                className={`rounded-lg border p-2.5 text-xs ${
+                className={`rounded-lg border p-2.5 text-sm ${
                   !r
                     ? 'border-slate-200 bg-slate-50 text-slate-700'
                     : r.redLine
@@ -141,6 +160,16 @@ export function ShiftReportCard({
                   Pas {index + 1} · {STEP_KIND_LABEL[step.kind]}
                   {r ? ` · ${r.scorePct} %` : ' · no respost'}
                 </p>
+                {record && (
+                  <p className="mt-0.5 font-semibold">
+                    1r intent: {outcomeLabel(record.firstResult)}
+                    {record.rectified
+                      ? ` → rectificat: ${outcomeLabel(record.result)}`
+                      : record.result !== record.firstResult
+                        ? ` · darrer intent: ${outcomeLabel(record.result)}`
+                        : ''}
+                  </p>
+                )}
                 {r && <p className="mt-0.5 leading-relaxed">{r.feedback}</p>}
               </li>
             );
@@ -153,7 +182,7 @@ export function ShiftReportCard({
       <button
         type="button"
         onClick={onRepeat}
-        className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-bold text-white hover:opacity-90"
+        className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-bold text-white hover:opacity-90"
         style={{ backgroundColor: 'var(--sim-primary)' }}
       >
         <RotateCcw size={13} aria-hidden="true" /> Repetir missió

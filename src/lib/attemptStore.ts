@@ -75,6 +75,14 @@ export interface AttemptStore {
     caseId: string,
     outcome: { passed: boolean; redLine: boolean }
   ): { state: CaseAttemptState; isRetry: boolean; attemptNumber: number };
+  /**
+   * Marca una Línia Vermella persistent SENSE incrementar `attempts` (passos
+   * intermedis d'una missió: només es compta un intent en completar-la).
+   */
+  markRedLine(
+    studentId: string,
+    caseId: string
+  ): { state: CaseAttemptState; attemptNumber: number };
   clear(studentId?: string): void;
 }
 
@@ -142,6 +150,21 @@ export function createAttemptStore(storage: StorageLike): AttemptStore {
       map[caseId] = state;
       write(studentId, map);
       return { state, isRetry, attemptNumber: state.attempts };
+    },
+    markRedLine: (studentId, caseId) => {
+      const map = read(studentId);
+      const previous = map[caseId] ?? EMPTY_ATTEMPT_STATE;
+      // No incrementa `attempts`: només activa la marca persistent de Línia Vermella.
+      const state: CaseAttemptState = {
+        ...previous,
+        redLineTriggered: true,
+        redLineResolved: false,
+        lastPassed: false,
+        updatedAt: new Date(nowMs()).toISOString(),
+      };
+      map[caseId] = state;
+      write(studentId, map);
+      return { state, attemptNumber: state.attempts };
     },
     clear: (studentId) => {
       if (!studentId) return;
